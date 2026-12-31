@@ -10,15 +10,15 @@ table{border-collapse:collapse;width:100%;font-size:.94em;text-align:left}td,th{
 @media(max-width:850px){main{display:block}nav{position:static;max-height:none;padding-bottom:1rem}header{padding:2rem 0 1rem}table{font-size:.85rem}td,th{padding:.4em}}
 @media(max-width:540px){table,tr,td{display:block}tr:first-child{display:none}td:first-child{font-weight:bold;color:#c2f36b}td[data-label]:before{content:attr(data-label) " · ";color:#b7c5bd}tr{padding:.5rem}}
 @media print{body{max-width:none;padding:0;font-size:11pt}body,body *{background:white!important;color:black!important}nav{display:none}main{display:block}tr,aside{break-inside:avoid}h2,h3{break-after:avoid}}
-</style><header id="inicio"><small>DISEÑO DEL JUEGO　 /　 REV. 03</small><h1>NegrousPerunous</h1>Supervivencia zombi en vista cenital · Android y PC · Cooperativo LAN</header><main><nav aria-label="Índice"><a href="#s1">01　Primera partida</a><a href="#s2">02　Versiones y alcance</a><a href="#s3">03　Supervivientes</a><a href="#s4">04　Combate y arsenal</a><a href="#s5">05　Economía y defensas</a><a href="#s6">06　Potenciadores y mutaciones</a><a href="#s7">07　Hordas y oleadas</a><a href="#s8">08　Mapas y ambientación</a><a href="#s9">09　Android y red local</a><a href="#s10">10　Arquitectura de Rust</a><a href="#s11">11　Contenido y modos</a></nav><article>
+</style><header id="inicio"><small>DISEÑO DEL JUEGO　 /　 REV. 04</small><h1>NegrousPerunous</h1>Supervivencia zombi en vista cenital · Android y PC · Cooperativo LAN</header><main><nav aria-label="Índice"><a href="#s1">01　Primera partida</a><a href="#s2">02　Versiones y alcance</a><a href="#s3">03　Supervivientes</a><a href="#s4">04　Combate y arsenal</a><a href="#s5">05　Economía y defensas</a><a href="#s6">06　Potenciadores y mutaciones</a><a href="#s7">07　Hordas y oleadas</a><a href="#s8">08　Mapas y ambientación</a><a href="#s9">09　Android y red local</a><a href="#s10">10　Arquitectura de Rust</a><a href="#s11">11　Contenido y modos</a></nav><article>
 <section id="s1"><h2><small>01</small>Primera partida</h2><p>Un grupo de supervivientes queda atrapado en un complejo industrial en cuarentena. En cada descanso hay que decidir qué comprar, qué entrada defender y quién se arriesga a salir del refugio para reparar el generador.</p>
 <aside><b>Decisiones confirmadas</b><ul><li>El código se organizará por responsabilidad para que ampliar el contenido y los modos de juego sea sencillo, incluso cuando haya que modificar Rust. <a href="#s11">Ver cómo se amplía el juego →</a></li><li>Personajes predeterminados con habilidades propias. Varios amigos pueden elegir el mismo personaje y cualquiera puede usar todas las armas.</li><li>La primera versión usa armas convencionales. El sistema admitirá proyectiles y efectos fantásticos cuando ampliemos el arsenal.</li><li>El primer mapa será cerrado. La simulación también deberá funcionar con otras distribuciones, tamaños y objetivos.</li></ul></aside>
 <h3>Cómo transcurre una partida</h3><ol><li>El anfitrión crea una sala, configura el fuego amigo y elige el mapa. Cada jugador elige personaje.</li><li>El equipo compra munición, coloca defensas y cubre las entradas.</li><li>Durante la oleada, los jugadores ganan dinero, recogen botín y rescatan compañeros.</li><li>Durante el descanso, se curan, reparan defensas, exploran y mejoran el equipo. Cada tres oleadas eligen una mutación y cada cinco se enfrentan a un jefe.</li><li>En el modo de extracción, el equipo cumple objetivos y puede evacuar tras la oleada 20. También podrá seguir en supervivencia infinita. Si todos mueren, termina la partida.</li></ol>
 <p>El diseño completo apunta a partidas de 20 a 60 minutos, en solitario o con hasta ocho personas en una red local. Los valores de balance y rendimiento son puntos de partida para las pruebas.</p></section>
 <section id="s2"><h2><small>02</small>Versiones y alcance</h2><h3>0.0.1 · Validación técnica</h3><p>Compilar una APK de Rust con Bevy. Mover un personaje con controles táctiles y cámara cenital en un mapa de prueba. Conectar dos jugadores por LAN y mostrar FPS y latencia. Comprobar que ambos ven los movimientos del otro.</p>
-<h3>0.1.0 · Primera versión jugable</h3><p>Resistir diez oleadas en un recinto industrial abandonado, en solitario o con hasta cuatro jugadores por LAN. Incluir personajes predeterminados, pistola, escopeta, rifle de asalto, tres tipos de zombis, reanimación, tienda entre oleadas y menú para crear y buscar partidas.</p>
-<h3>Ampliaciones</h3><p>Los apartados siguientes describen el diseño completo. La plantilla de seis personajes, los jefes, la ruleta, las mutaciones, la electricidad, la extracción y las ocho plazas se incorporarán por etapas. Las armas fantásticas quedan fuera de la primera entrega.</p>
-<h3>Orden de desarrollo</h3><ol><li>Motor, cámara, movimiento y mapa.</li><li>LAN y sincronización entre plataformas.</li><li>Combate, armas, daño y salud.</li><li>IA, navegación y oleadas.</li><li>Economía, tienda y progresión.</li><li>Construcción y red eléctrica.</li><li>Iluminación, partículas y sonido.</li><li>Jefes, mapas adicionales y optimización.</li></ol></section>
+<h3>0.1.0 · Primera versión jugable</h3><p>Sobrevivir diez oleadas en el Complejo Industrial 07, en solitario o con hasta cuatro jugadores por LAN. Incluye salas, reanimación, tienda y ruleta. La victoria llega al derrotar a la Abominación en la décima oleada.</p>
+<p>El contenido objetivo incluye seis personajes con 18 habilidades, 18 armas de fuego y pesadas, cinco armas cuerpo a cuerpo, ocho objetos, 12 mejoras personales, diez potenciadores temporales, 20 mutaciones, ocho enemigos y dos jefes. Los valores de las tablas son provisionales.</p>
+<h3>Ampliaciones</h3><p>Quedan para etapas posteriores la extracción, las oleadas infinitas, las ocho plazas, más mapas y el armamento fantástico. Las tablas de las secciones 04, 06 y 07 corresponden a la primera versión.</p><h3>Orden de desarrollo</h3><ol><li>Motor, cámara, movimiento y mapa.</li><li>LAN y sincronización entre plataformas.</li><li>Combate, armas, daño y salud.</li><li>IA, navegación y oleadas.</li><li>Economía, tienda y progresión.</li><li>Construcción y red eléctrica.</li><li>Iluminación, partículas y sonido.</li><li>Jefes, mapas adicionales y optimización.</li></ol></section>
 <section id="s3"><h2><small>03</small>Supervivientes</h2><p>Cada personaje tiene estadísticas base, una desventaja leve, una pasiva, una activa con tiempo de recarga y una definitiva que se carga al participar en combate. Quedan por ajustar las desventajas, los tiempos y los valores de cada perfil.</p><table>
 <tr><th>Perfil</th><th>Pasiva</th><th>Activa</th><th>Definitiva</th></tr>
 <tr><td>Soldado</td><td data-label="Pasiva">Menor retroceso</td><td data-label="Activa">Recarga instantánea</td><td data-label="Definitiva">Munición infinita temporal</td></tr>
@@ -36,9 +36,44 @@ table{border-collapse:collapse;width:100%;font-size:.94em;text-align:left}td,th{
 <tr><td>Rara</td><td data-label="Probabilidad">15 %</td><td data-label="Modificadores">2</td></tr>
 <tr><td>Épica</td><td data-label="Probabilidad">7 %</td><td data-label="Modificadores">3</td></tr>
 <tr><td>Legendaria</td><td data-label="Probabilidad">2,5 %</td><td data-label="Modificadores">4</td></tr>
-<tr><td>Mítica</td><td data-label="Probabilidad">0,5 %</td><td data-label="Modificadores">4 y un efecto exclusivo</td></tr></table><h3>Variantes y evolución</h3><p>Un mismo modelo puede tener estadísticas y modificadores distintos. Como referencia, un AK-47 común haría 32 de daño con 30 cartuchos y 600 disparos por minuto. Una variante legendaria futura podría alcanzar 48 de daño, 45 cartuchos y 720 disparos por minuto, con efectos como balas incendiarias, explosión al matar y recarga un 20 % más rápida.</p>
+<tr><td>Mítica</td><td data-label="Probabilidad">0,5 %</td><td data-label="Modificadores">4 y un efecto exclusivo</td></tr></table><h3>Variantes y evolución</h3><p>Un mismo modelo puede tener estadísticas y modificadores distintos. Como referencia, un AK-47 común haría 38 de daño con 30 cartuchos y 600 disparos por minuto. Una variante legendaria futura podría alcanzar 48 de daño, 45 cartuchos y 720 disparos por minuto, con efectos como balas incendiarias, explosión al matar y recarga un 20 % más rápida.</p>
 <p>La estación de modificación permite invertir dinero en cinco niveles sucesivos de mejora. Primero aumenta el daño, luego el cargador y la cadencia. Los niveles IV y V añaden un elemento y una evolución especial. Se pueden reciclar armas o gastar recursos para volver a sortear modificadores.</p>
-<p>El arsenal podrá crecer con subfusiles, ametralladoras, rifles de precisión, lanzallamas, explosivos y armas experimentales. Entre los efectos futuros están fuego continuo, congelación, electricidad en cadena, veneno contagioso, explosión en área y sangrado acumulativo. Rayos, misiles guiados y proyectiles que atraen enemigos son ejemplos de nuevas trayectorias y efectos.</p></section>
+<p>El arsenal podrá crecerEl arsenal podrá crecer con lanzallamas y armas experimentales. Entre los efectos futuros están el fuego continuo, la congelación, la electricidad en cadena, el veneno contagioso y el sangrado acumulativo.</p>
+<p>Cada arma define también cadencia, precisión, dispersión, retroceso, penetración, recarga, alcance y movilidad. En escopetas se indica el daño por perdigón multiplicado por la cantidad de perdigones.</p><h3>Armas de fuego y pesadas</h3><table><tr><th>ID</th><th>Modelo</th><th>Categoría</th><th>Daño</th><th>Cargador</th><th>Precio</th></tr>
+<tr><td>01</td><td data-label="Modelo">Glock 17</td><td data-label="Categoría">Pistola</td><td data-label="Daño">22</td><td data-label="Cargador">17</td><td data-label="Precio">Inicial</td></tr>
+<tr><td>02</td><td data-label="Modelo">M1911</td><td data-label="Categoría">Pistola</td><td data-label="Daño">35</td><td data-label="Cargador">7</td><td data-label="Precio">$500</td></tr>
+<tr><td>03</td><td data-label="Modelo">Desert Eagle</td><td data-label="Categoría">Pistola</td><td data-label="Daño">75</td><td data-label="Cargador">7</td><td data-label="Precio">$1.500</td></tr>
+<tr><td>04</td><td data-label="Modelo">MP5</td><td data-label="Categoría">Subfusil</td><td data-label="Daño">20</td><td data-label="Cargador">30</td><td data-label="Precio">$1.200</td></tr>
+<tr><td>05</td><td data-label="Modelo">UZI</td><td data-label="Categoría">Subfusil</td><td data-label="Daño">16</td><td data-label="Cargador">32</td><td data-label="Precio">$1.000</td></tr>
+<tr><td>06</td><td data-label="Modelo">P90</td><td data-label="Categoría">Subfusil</td><td data-label="Daño">19</td><td data-label="Cargador">50</td><td data-label="Precio">$2.000</td></tr>
+<tr><td>07</td><td data-label="Modelo">AK-47</td><td data-label="Categoría">Rifle de asalto</td><td data-label="Daño">38</td><td data-label="Cargador">30</td><td data-label="Precio">$2.500</td></tr>
+<tr><td>08</td><td data-label="Modelo">M4A1</td><td data-label="Categoría">Rifle de asalto</td><td data-label="Daño">32</td><td data-label="Cargador">30</td><td data-label="Precio">$2.800</td></tr>
+<tr><td>09</td><td data-label="Modelo">FAMAS</td><td data-label="Categoría">Rifle de ráfagas</td><td data-label="Daño">36</td><td data-label="Cargador">25</td><td data-label="Precio">$2.200</td></tr>
+<tr><td>10</td><td data-label="Modelo">Remington 870</td><td data-label="Categoría">Escopeta</td><td data-label="Daño">18 × 8</td><td data-label="Cargador">8</td><td data-label="Precio">$1.800</td></tr>
+<tr><td>11</td><td data-label="Modelo">SPAS-12</td><td data-label="Categoría">Escopeta</td><td data-label="Daño">20 × 8</td><td data-label="Cargador">8</td><td data-label="Precio">$3.000</td></tr>
+<tr><td>12</td><td data-label="Modelo">AA-12</td><td data-label="Categoría">Escopeta automática</td><td data-label="Daño">15 × 8</td><td data-label="Cargador">20</td><td data-label="Precio">$5.500</td></tr>
+<tr><td>13</td><td data-label="Modelo">M249</td><td data-label="Categoría">Ametralladora</td><td data-label="Daño">28</td><td data-label="Cargador">100</td><td data-label="Precio">$4.500</td></tr>
+<tr><td>14</td><td data-label="Modelo">RPK</td><td data-label="Categoría">Ametralladora</td><td data-label="Daño">36</td><td data-label="Cargador">75</td><td data-label="Precio">$4.000</td></tr>
+<tr><td>15</td><td data-label="Modelo">Dragunov</td><td data-label="Categoría">Francotirador</td><td data-label="Daño">110</td><td data-label="Cargador">10</td><td data-label="Precio">$3.500</td></tr>
+<tr><td>16</td><td data-label="Modelo">Barrett M82</td><td data-label="Categoría">Francotirador</td><td data-label="Daño">280</td><td data-label="Cargador">10</td><td data-label="Precio">$6.000</td></tr>
+<tr><td>17</td><td data-label="Modelo">M79</td><td data-label="Categoría">Lanzagranadas</td><td data-label="Daño">350</td><td data-label="Cargador">1</td><td data-label="Precio">Ruleta</td></tr>
+<tr><td>18</td><td data-label="Modelo">Minigun</td><td data-label="Categoría">Arma pesada</td><td data-label="Daño">25</td><td data-label="Cargador">250</td><td data-label="Precio">Ruleta</td></tr></table>
+<h3>Cuerpo a cuerpo</h3><table><tr><th>Arma</th><th>Daño</th><th>Velocidad</th><th>Precio</th></tr>
+<tr><td>Cuchillo</td><td data-label="Daño">40</td><td data-label="Velocidad">Muy rápida</td><td data-label="Precio">Inicial</td></tr>
+<tr><td>Bate de béisbol</td><td data-label="Daño">65</td><td data-label="Velocidad">Media</td><td data-label="Precio">$400</td></tr>
+<tr><td>Machete</td><td data-label="Daño">90</td><td data-label="Velocidad">Rápida</td><td data-label="Precio">$800</td></tr>
+<tr><td>Hacha</td><td data-label="Daño">140</td><td data-label="Velocidad">Lenta</td><td data-label="Precio">$1.200</td></tr>
+<tr><td>Motosierra</td><td data-label="Daño">Continuo</td><td data-label="Velocidad">Muy rápida</td><td data-label="Precio">Ruleta</td></tr></table>
+<h3>Lanzables y equipo</h3><table><tr><th>Objeto</th><th>Función</th></tr>
+<tr><td>Granada de fragmentación</td><td data-label="Función">Daño inmediato en área</td></tr>
+<tr><td>Cóctel molotov</td><td data-label="Función">Incendia una zona</td></tr>
+<tr><td>Granada aturdidora</td><td data-label="Función">Incapacita temporalmente</td></tr>
+<tr><td>Mina terrestre</td><td data-label="Función">Detona por proximidad</td></tr>
+<tr><td>Bomba señuelo</td><td data-label="Función">Atrae zombis antes de explotar</td></tr>
+<tr><td>Botiquín</td><td data-label="Función">Recupera salud</td></tr>
+<tr><td>Chaleco antibalas</td><td data-label="Función">Aporta protección</td></tr>
+<tr><td>Caja de munición</td><td data-label="Función">Reabastece al equipo</td></tr></table>
+</section>
 <section id="s5"><h2><small>05</small>Economía y defensas</h2><p>El dinero es individual y transferible. Sirve para armas, munición, mejoras, potenciadores y ruleta. Todas las compras usan recursos de la partida. El juego no tendrá microtransacciones.</p><table>
 <tr><th>Acción</th><th>Recompensa</th></tr>
 <tr><td>Eliminar un zombi</td><td data-label="Recompensa">$50</td></tr>
@@ -49,49 +84,90 @@ table{border-collapse:collapse;width:100%;font-size:.94em;text-align:left}td,th{
 <tr><td>Completar la oleada</td><td data-label="Recompensa">$500</td></tr>
 <tr><td>Derrotar a un jefe</td><td data-label="Recompensa">$2.000</td></tr></table><h3>Chatarra compartida</h3><p>Explorar, reciclar armas y abatir enemigos especiales aporta chatarra al equipo. Se gasta en abrir zonas, construir y mejorar defensas o reparar generadores. La colocación es libre dentro de las zonas permitidas.</p>
 <h3>Cuando se apaga la luz</h3><p>El equipo instala barricadas de madera o metal, torretas, trampas eléctricas, puertas reforzadas, estaciones médicas y reflectores. Los generadores consumen combustible. Si los zombis destruyen uno, las luces, las torretas y las puertas eléctricas conectadas dejan de funcionar. El grupo debe cubrir a quien salga a repararlo.</p></section>
-<section id="s6"><h2><small>06</small>Potenciadores y mutaciones</h2><h3>Botín temporal para todo el equipo</h3><table>
-<tr><th>Nombre</th><th>Efecto</th><th>Duración</th></tr>
-<tr><td>Exterminio</td><td data-label="Efecto">Mata de un golpe a enemigos normales</td><td data-label="Duración">20 s</td></tr>
-<tr><td>Fortuna</td><td data-label="Efecto">Dinero doble</td><td data-label="Duración">30 s</td></tr>
-<tr><td>Suministros</td><td data-label="Efecto">Repone munición</td><td data-label="Duración">Al recoger</td></tr>
-<tr><td>Sobrecarga</td><td data-label="Efecto">Munición infinita</td><td data-label="Duración">15 s</td></tr>
-<tr><td>Fortaleza</td><td data-label="Efecto">Invulnerabilidad</td><td data-label="Duración">10 s</td></tr>
-<tr><td>Purga</td><td data-label="Efecto">Elimina a los enemigos normales presentes</td><td data-label="Duración">Al recoger</td></tr>
-<tr><td>Reconstrucción</td><td data-label="Efecto">Repara barricadas</td><td data-label="Duración">Al recoger</td></tr>
-<tr><td>Congelación</td><td data-label="Efecto">Ralentiza enemigos</td><td data-label="Duración">20 s</td></tr></table><h3>Máquinas de mejoras personales</h3><p>Las compras duran la partida. Cada jugador empieza con un límite ampliable de cuatro efectos simultáneos.</p><table>
-<tr><th>Mejora</th><th>Beneficio</th></tr>
-<tr><td>Corazón de acero</td><td data-label="Beneficio">+50 % de vida máxima</td></tr>
-<tr><td>Manos rápidas</td><td data-label="Beneficio">+40 % de velocidad de recarga</td></tr>
-<tr><td>Adrenalina</td><td data-label="Beneficio">+20 % de velocidad de movimiento</td></tr>
-<tr><td>Gatillo fácil</td><td data-label="Beneficio">+25 % de cadencia</td></tr>
-<tr><td>Vampirismo</td><td data-label="Beneficio">Recupera vida al infligir daño</td></tr>
-<tr><td>Tercer brazo</td><td data-label="Beneficio">Otra arma de fuego</td></tr>
-<tr><td>Segunda oportunidad</td><td data-label="Beneficio">Una autorreanimación</td></tr>
-<tr><td>Bolsillos profundos</td><td data-label="Beneficio">+50 % de capacidad de munición</td></tr>
-<tr><td>Ojo clínico</td><td data-label="Beneficio">+15 % de probabilidad de crítico</td></tr></table><h3>Una elección cada tres oleadas</h3><p>Cada jugador recibe tres mutaciones aleatorias y conserva una. Se acumulan hasta el final de la partida, incluso tras morir. Una elección podría enfrentar Combustión, que hace explotar enemigos al morir, con Rebote, que permite dos rebotes, y Sacrificio, que concede un 40 % más de daño a cambio de un 20 % de vida máxima.</p><p>Una combinación avanzada podría duplicar proyectiles, hacerlos rebotar, encadenar descargas eléctricas y recuperar munición con impactos críticos.</p></section>
-<section id="s7"><h2><small>07</small>Hordas y oleadas</h2><table>
-<tr><th>Enemigo</th><th>Amenaza</th></tr>
-<tr><td>Caminante</td><td data-label="Amenaza">Lento y débil, ataca en masa</td></tr>
-<tr><td>Corredor</td><td data-label="Amenaza">Recorta distancias rápidamente</td></tr>
-<tr><td>Coloso</td><td data-label="Amenaza">Resiste disparos y rompe barricadas</td></tr>
-<tr><td>Escupidor</td><td data-label="Amenaza">Lanza ácido desde lejos</td></tr>
-<tr><td>Explosivo</td><td data-label="Amenaza">Detona cerca del equipo</td></tr>
-<tr><td>Acechador</td><td data-label="Amenaza">Embosca desde la oscuridad</td></tr>
-<tr><td>Invocador</td><td data-label="Amenaza">Atrae más infectados</td></tr>
-<tr><td>Aberración</td><td data-label="Amenaza">Jefe con varias fases</td></tr></table><p>La dificultad combina cantidad, composición, velocidad, resistencia y comportamiento. El esquema completo introduce jefes cada cinco oleadas.</p><table>
-<tr><th>Oleada</th><th>Encuentro</th></tr>
-<tr><td>1–4</td><td data-label="Encuentro">Enemigos básicos</td></tr>
-<tr><td>5</td><td data-label="Encuentro">Primer jefe</td></tr>
-<tr><td>6–9</td><td data-label="Encuentro">Corredores y especiales</td></tr>
-<tr><td>10</td><td data-label="Encuentro">Segundo jefe</td></tr>
-<tr><td>11–14</td><td data-label="Encuentro">Blindados</td></tr>
-<tr><td>15</td><td data-label="Encuentro">Jefe y evento ambiental</td></tr>
-<tr><td>16–19</td><td data-label="Encuentro">Hordas masivas</td></tr>
-<tr><td>20</td><td data-label="Encuentro">Jefe principal y extracción opcional</td></tr>
-<tr><td>21 en adelante</td><td data-label="Encuentro">Supervivencia infinita</td></tr></table><p>Los eventos aleatorios incluyen apagón, niebla densa, lluvia ácida, hordas de corredores o explosivos, suministros aéreos, descuentos en la ruleta, comerciante especial y dos jefes simultáneos.</p></section>
-<section id="s8"><h2><small>08</small>Mapas y ambientación</h2><p>La primera zona industrial tendrá límites cerrados. Dentro del recinto, las rutas entre salas y las entradas defendibles permiten decidir cuándo resistir y cuándo retroceder. Una puerta desbloqueable puede abrir un atajo y dejar otro flanco expuesto.</p>
+<section id="s6"><h2><small>06</small>Potenciadores y mutaciones</h2><p>Los zombis tienen una pequeña probabilidad de soltar potenciadores. Quien recoja uno activa el efecto para todo el equipo.</p><h3>Potenciadores temporales</h3><table><tr><th>Nombre</th><th>Efecto</th><th>Duración</th></tr>
+<tr><td>Exterminio</td><td data-label="Efecto">Un golpe mata a cualquier enemigo normal</td><td data-label="Duración">20 s</td></tr>
+<tr><td>Dinero doble</td><td data-label="Efecto">Duplica recompensas monetarias</td><td data-label="Duración">30 s</td></tr>
+<tr><td>Munición máxima</td><td data-label="Efecto">Rellena todas las reservas</td><td data-label="Duración">Instantáneo</td></tr>
+<tr><td>Sobrecarga</td><td data-label="Efecto">Munición infinita sin recargar</td><td data-label="Duración">15 s</td></tr>
+<tr><td>Invulnerabilidad</td><td data-label="Efecto">Inmunidad al daño</td><td data-label="Duración">10 s</td></tr>
+<tr><td>Purga</td><td data-label="Efecto">Elimina enemigos normales presentes</td><td data-label="Duración">Instantáneo</td></tr>
+<tr><td>Reconstrucción</td><td data-label="Efecto">Repara todas las barricadas</td><td data-label="Duración">Instantáneo</td></tr>
+<tr><td>Congelación</td><td data-label="Efecto">Reduce la velocidad enemiga un 75 %</td><td data-label="Duración">20 s</td></tr>
+<tr><td>Recuperación</td><td data-label="Efecto">Restaura la salud del equipo</td><td data-label="Duración">Instantáneo</td></tr>
+<tr><td>Liquidación</td><td data-label="Efecto">Cada tirada de ruleta cuesta $10</td><td data-label="Duración">30 s</td></tr></table>
+<p>Las máquinas del mapa venden mejoras individuales que duran la partida. El límite inicial de cuatro mejoras simultáneas por jugador se podrá ampliar.</p><h3>Mejoras personales</h3><table><tr><th>Mejora</th><th>Beneficio</th><th>Precio</th></tr>
+<tr><td>Corazón de acero</td><td data-label="Beneficio">+50 % de vida máxima</td><td data-label="Precio">$2.500</td></tr>
+<tr><td>Adrenalina</td><td data-label="Beneficio">+25 % de velocidad</td><td data-label="Precio">$2.000</td></tr>
+<tr><td>Manos rápidas</td><td data-label="Beneficio">+40 % de velocidad de recarga</td><td data-label="Precio">$2.000</td></tr>
+<tr><td>Gatillo fácil</td><td data-label="Beneficio">+25 % de cadencia</td><td data-label="Precio">$3.000</td></tr>
+<tr><td>Ojo clínico</td><td data-label="Beneficio">+15 puntos porcentuales de probabilidad crítica</td><td data-label="Precio">$2.500</td></tr>
+<tr><td>Vampirismo</td><td data-label="Beneficio">Recupera el 2 % del daño infligido</td><td data-label="Precio">$4.000</td></tr>
+<tr><td>Bolsillos profundos</td><td data-label="Beneficio">+50 % de munición de reserva</td><td data-label="Precio">$1.500</td></tr>
+<tr><td>Piel de hierro</td><td data-label="Beneficio">−20 % de daño recibido</td><td data-label="Precio">$3.500</td></tr>
+<tr><td>Tercer brazo</td><td data-label="Beneficio">Un arma adicional</td><td data-label="Precio">$4.000</td></tr>
+<tr><td>Segunda oportunidad</td><td data-label="Beneficio">Una autorreanimación</td><td data-label="Precio">$5.000</td></tr>
+<tr><td>Avaricia</td><td data-label="Beneficio">+25 % de ingresos por bajas</td><td data-label="Precio">$2.500</td></tr>
+<tr><td>Demolicionista</td><td data-label="Beneficio">+50 % de daño explosivo</td><td data-label="Precio">$3.000</td></tr></table>
+<p>Tras cada tres oleadas, cada jugador elige gratis una de tres mutaciones aleatorias. Se acumulan y se conservan al reaparecer.</p><h3>Mutaciones</h3><table><tr><th>Nombre</th><th>Tipo</th><th>Efecto</th></tr>
+<tr><td>Munición perforante</td><td data-label="Tipo">Ofensiva</td><td data-label="Efecto">Atraviesa un enemigo adicional</td></tr>
+<tr><td>Doble disparo</td><td data-label="Tipo">Ofensiva</td><td data-label="Efecto">15 % de probabilidad de duplicar proyectiles</td></tr>
+<tr><td>Ejecutor</td><td data-label="Tipo">Ofensiva</td><td data-label="Efecto">+40 % de daño contra enemigos con poca vida</td></tr>
+<tr><td>Carnicero</td><td data-label="Tipo">Ofensiva</td><td data-label="Efecto">+50 % de daño cuerpo a cuerpo</td></tr>
+<tr><td>Pólvora reforzada</td><td data-label="Tipo">Ofensiva</td><td data-label="Efecto">+15 % de daño general</td></tr>
+<tr><td>Precisión letal</td><td data-label="Tipo">Ofensiva</td><td data-label="Efecto">+50 % de daño crítico</td></tr>
+<tr><td>Regeneración</td><td data-label="Tipo">Defensiva</td><td data-label="Efecto">Recupera vida tras evitar daño</td></tr>
+<tr><td>Superviviente</td><td data-label="Tipo">Defensiva</td><td data-label="Efecto">+25 de vida máxima</td></tr>
+<tr><td>Reflejos</td><td data-label="Tipo">Defensiva</td><td data-label="Efecto">10 % de probabilidad de esquivar</td></tr>
+<tr><td>Último aliento</td><td data-label="Tipo">Defensiva</td><td data-label="Efecto">Mayor resistencia con poca salud</td></tr>
+<tr><td>Blindaje</td><td data-label="Tipo">Defensiva</td><td data-label="Efecto">+30 de armadura</td></tr>
+<tr><td>Reciclador</td><td data-label="Tipo">Utilidad</td><td data-label="Efecto">Posibilidad de recuperar munición al matar</td></tr>
+<tr><td>Saqueador</td><td data-label="Tipo">Utilidad</td><td data-label="Efecto">Más chatarra</td></tr>
+<tr><td>Paramédico</td><td data-label="Tipo">Utilidad</td><td data-label="Efecto">Reanimaciones un 50 % más rápidas</td></tr>
+<tr><td>Cargador extendido</td><td data-label="Tipo">Utilidad</td><td data-label="Efecto">+25 % de capacidad del cargador</td></tr>
+<tr><td>Especialista</td><td data-label="Tipo">Utilidad</td><td data-label="Efecto">−15 % de enfriamiento de habilidades</td></tr>
+<tr><td>Cañón de cristal</td><td data-label="Tipo">Sacrificio</td><td data-label="Efecto">+50 % de daño y −30 % de vida máxima</td></tr>
+<tr><td>Tanque</td><td data-label="Tipo">Sacrificio</td><td data-label="Efecto">+100 de vida y −20 % de movilidad</td></tr>
+<tr><td>Frenesí</td><td data-label="Tipo">Sacrificio</td><td data-label="Efecto">+50 % de cadencia y +30 % de dispersión</td></tr>
+<tr><td>Pistolero</td><td data-label="Tipo">Sacrificio</td><td data-label="Efecto">+100 % de daño con pistolas y −25 % con otras armas</td></tr></table>
+</section>
+<section id="s7"><h2><small>07</small>Hordas y oleadas</h2><aside><b>Enemigos más fuertes en cada oleada</b><p>La vida y el daño aumentan con la oleada según una curva por tipo de enemigo. Al aparecer, cada zombi recibe los valores de su tipo ajustados a la ronda actual. Así, un caminante de la novena oleada resiste más impactos y causa más daño que uno de la primera, incluso si hay el mismo número de enemigos en pantalla.</p></aside>
+<h3>Aparición progresiva</h3>
+<p>El servidor distribuye el total de la oleada en grupos pequeños y espaciados entre puntos de entrada válidos. Antes de cada grupo comprueba cuántos enemigos siguen activos, incluidos jefes e invocaciones. Si se alcanza el límite, espera. Cuando se liberan plazas, retoma el ritmo gradual sin soltar de golpe los grupos pendientes.</p>
+<p>En la novena oleada hay 120 enemigos en total en solitario. Si quedan dos plazas libres, el siguiente grupo puede aportar como máximo dos enemigos. Una oleada ordinaria termina cuando ya no quedan enemigos pendientes ni activos. La décima termina al derrotar a su jefe y se cancelan los refuerzos pendientes.</p>
+<p>Los multiplicadores, el tamaño de grupo, el intervalo y el límite simultáneo se ajustarán con pruebas de fluidez en Android y LAN. Todos los jugadores de la sala comparten la misma simulación.</p><h3>Enemigos · valores base antes del ajuste</h3><table><tr><th>Tipo</th><th>Vida</th><th>Daño</th><th>Velocidad</th><th>Debut</th></tr>
+<tr><td>Caminante</td><td data-label="Vida">100</td><td data-label="Daño">15</td><td data-label="Velocidad">Lenta</td><td data-label="Debut">1</td></tr>
+<tr><td>Corredor</td><td data-label="Vida">65</td><td data-label="Daño">12</td><td data-label="Velocidad">Muy rápida</td><td data-label="Debut">2</td></tr>
+<tr><td>Reptante</td><td data-label="Vida">80</td><td data-label="Daño">15</td><td data-label="Velocidad">Media</td><td data-label="Debut">3</td></tr>
+<tr><td>Explosivo</td><td data-label="Vida">120</td><td data-label="Daño">60</td><td data-label="Velocidad">Media</td><td data-label="Debut">4</td></tr>
+<tr><td>Escupidor</td><td data-label="Vida">150</td><td data-label="Daño">20</td><td data-label="Velocidad">Lenta</td><td data-label="Debut">5</td></tr>
+<tr><td>Blindado</td><td data-label="Vida">350</td><td data-label="Daño">25</td><td data-label="Velocidad">Lenta</td><td data-label="Debut">6</td></tr>
+<tr><td>Acechador</td><td data-label="Vida">180</td><td data-label="Daño">30</td><td data-label="Velocidad">Rápida</td><td data-label="Debut">7</td></tr>
+<tr><td>Coloso</td><td data-label="Vida">850</td><td data-label="Daño">45</td><td data-label="Velocidad">Lenta</td><td data-label="Debut">8</td></tr></table>
+<ul>
+<li>El caminante persigue al equipo y abruma en grupos numerosos.</li>
+<li>El corredor acelera en tramos cortos y obliga a moverse.</li>
+<li>El reptante se confunde con los cadáveres y puede ralentizar al atacar.</li>
+<li>El explosivo tiene el abdomen deformado y avisa antes de detonar. También daña a otros zombis.</li>
+<li>El escupidor mantiene distancia y lanza proyectiles que dejan charcos de ácido temporales.</li>
+<li>El blindado lleva protección militar destruible que resiste los calibres bajos.</li>
+<li>El acechador flanquea desde la oscuridad y ataca con saltos.</li>
+<li>El coloso prioriza las barricadas y puede derribar jugadores al embestir.</li></ul><h3>Primera versión · partida individual</h3><table><tr><th>Oleada</th><th>Total previsto</th><th>Novedad</th></tr>
+<tr><td>1</td><td data-label="Total previsto">15</td><td data-label="Novedad">Caminantes</td></tr>
+<tr><td>2</td><td data-label="Total previsto">25</td><td data-label="Novedad">Corredores</td></tr>
+<tr><td>3</td><td data-label="Total previsto">35</td><td data-label="Novedad">Reptantes y primera mutación</td></tr>
+<tr><td>4</td><td data-label="Total previsto">45</td><td data-label="Novedad">Explosivos</td></tr>
+<tr><td>5</td><td data-label="Total previsto">30 + jefe</td><td data-label="Novedad">Escupidores y El Verdugo</td></tr>
+<tr><td>6</td><td data-label="Total previsto">60</td><td data-label="Novedad">Blindados y segunda mutación</td></tr>
+<tr><td>7</td><td data-label="Total previsto">75</td><td data-label="Novedad">Acechadores</td></tr>
+<tr><td>8</td><td data-label="Total previsto">90</td><td data-label="Novedad">Colosos</td></tr>
+<tr><td>9</td><td data-label="Total previsto">120</td><td data-label="Novedad">Horda masiva y tercera mutación</td></tr>
+<tr><td>10</td><td data-label="Total previsto">60 + jefe</td><td data-label="Novedad">La Abominación</td></tr></table>
+<h3>Oleada 5 · El Verdugo</h3><p>5.000 de vida base. Este infectado lleva restos de equipo industrial y tiene un brazo deformado. Embiste, golpea en área y destruye barricadas. Entra en furia al 40 % de vida. Conviene esquivar sus cargas y atacar mientras se recupera.</p>
+<h3>Oleada 10 · La Abominación</h3><p>12.000 de vida base. Esta masa de tejido infectado surgió de los experimentos del complejo. Durante tres fases invoca infectados menores, lanza proyectiles corrosivos y contamina zonas. El equipo puede destruir sus puntos débiles.</p>
+<h3>Expansión futura</h3><p>El modo extendido podrá incluir al Invocador y la Aberración, blindados en las rondas 11 a 14, un jefe con evento ambiental en la 15, hordas masivas de la 16 a la 19, jefe y extracción opcional en la 20 y supervivencia infinita desde la 21.</p><p>Los eventos aleatorios incluyen apagón, niebla densa, lluvia ácida, hordas de corredores o explosivos, suministros aéreos, descuentos en la ruleta, comerciante especial y dos jefes simultáneos.</p></section>
+<section id="s8"><h2><small>08</small>Mapas y ambientación</h2><p>El Complejo Industrial 07, primera zona industrial, tendrá límites cerrados. Dentro del recinto, las rutas entre salas y las entradas defendibles permiten decidir cuándo resistir y cuándo retroceder. Una puerta desbloqueable puede abrir un atajo y dejar otro flanco expuesto.</p>
 <h3>Variedad de escenarios</h3><p>Cada mapa define límites, colisiones, conexiones, puntos de aparición, zonas de construcción, máquinas, red eléctrica y objetivos. Las reglas de oleada consultan esos datos sin depender del nombre del mapa ni de coordenadas fijas. Esto permite añadir otras arenas cerradas, edificios conectados y áreas abiertas con exploración, secretos, puzles y objetivos secundarios.</p>
-<h3>Dirección artística</h3><p>Pixel art cenital oscuro y detallado, animaciones direccionales, linternas, sombras dinámicas, niebla, partículas y sonido espacial. Sangre, desmembramiento, casquillos y cadáveres persistentes tendrán límites ajustables según el rendimiento. El arte original incluirá escenarios, vehículos abandonados, armas, personajes, iconos, logotipo y pantalla de inicio, con música ambiental y efectos propios.</p></section>
+<h3>Dirección artística</h3><p>Opción A · Pixel art clásico cenital, oscuro, con píxeles visibles y siluetas claras, animaciones direccionales, linternas, sombras dinámicas, niebla, partículas y sonido espacial. Sangre, desmembramiento, casquillos y cadáveres persistentes tendrán límites ajustables según el rendimiento. El arte original incluirá escenarios, vehículos abandonados, armas, personajes, iconos, logotipo y pantalla de inicio, con música ambiental y efectos propios.</p></section>
 <section id="s9"><h2><small>09</small>Android y red local</h2><h3>Controles y rendimiento</h3><p>Pantalla horizontal adaptable. El pulgar izquierdo mueve al personaje y el derecho apunta y dispara. Botones para cambiar de arma, recargar, interactuar, usar habilidades y lanzar granadas. Asistencia de apuntado configurable y soporte para mandos. El HUD muestra vida, protección, munición y oleada.</p><p>Se probará en teléfonos físicos con Android 9 o superior, ARM64, 60 FPS con opción de 30 y 100 zombis simultáneos inicialmente. El rendimiento con cientos de enemigos se evaluará mediante pruebas de carga.</p>
 <h3>Una partida sin internet</h3><p>Android y PC comparten partida por WiFi local o punto de acceso de un teléfono, sin cuenta ni conexión externa. Descubrimiento automático de salas y conexión manual por IP. Un jugador aloja el servidor y participa en la partida. Se contempla un servidor dedicado.</p>
 <p>El servidor valida entradas, simula IA y física, resuelve daños, compras, botín y sorteos, y sincroniza inventarios, oleadas y mapa por UDP. El cliente predice su movimiento, corrige discrepancias e interpola entidades remotas. Para hordas grandes se priorizan cambios relevantes para cada jugador.</p>
