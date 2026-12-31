@@ -1,0 +1,113 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NegrousPerunous · Diseño del juego</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1160px;background:#101616;color:#dae2df;font:17px/1.6 system-ui;padding:0 5vw 8rem;overflow-wrap:anywhere}
+header{padding:4rem 0 2rem;border-top:7px solid #c2f36b;background:repeating-linear-gradient(120deg,transparent 0 16px,#ffffff05 16px 18px)}
+h1,h2,h3{line-height:1.15;color:#fff}h1{font-size:clamp(1.7rem,9vw,5.8rem);letter-spacing:-.065em;margin:.25em 0}
+small,b,code,a{color:#c2f36b}small{font: bold .85rem monospace;letter-spacing:.09em;margin-right:1rem}
+main{display:grid;grid-template-columns:235px minmax(0,1fr);gap:4vw}nav{position:sticky;top:1rem;align-self:start;max-height:95vh;overflow:auto;padding-top:1rem}a{display:block;text-decoration:none;font-size:.93rem;padding:.42rem 0}a:hover,a:focus{text-decoration:underline}
+section{border-top:1px solid #43534c;padding:1rem 0 2rem}h2{font-size:1.75rem}h3{margin-top:1.7em;color:#ffd39d}aside{padding:1.2rem;background:#1c2924;border-left:4px solid #c2f36b}li{margin:.5em 0}ul,ol{padding-left:1.3em}
+table{border-collapse:collapse;width:100%;font-size:.94em;text-align:left}td,th{padding:.55em;border-bottom:1px solid #34443f;vertical-align:top}th{color:#c2f36b;background:#20302b}tr:nth-child(odd){background:#182120}
+@media(max-width:850px){main{display:block}nav{position:static;max-height:none;padding-bottom:1rem}header{padding:2rem 0 1rem}table{font-size:.85rem}td,th{padding:.4em}}
+@media(max-width:540px){table,tr,td{display:block}tr:first-child{display:none}td:first-child{font-weight:bold;color:#c2f36b}td[data-label]:before{content:attr(data-label) " · ";color:#b7c5bd}tr{padding:.5rem}}
+@media print{body{max-width:none;padding:0;font-size:11pt}body,body *{background:white!important;color:black!important}nav{display:none}main{display:block}tr,aside{break-inside:avoid}h2,h3{break-after:avoid}}
+</style><header id="inicio"><small>DISEÑO DEL JUEGO　 /　 REV. 01</small><h1>NegrousPerunous</h1>Supervivencia zombi en vista cenital · Android y PC · Cooperativo LAN</header><main><nav aria-label="Índice"><a href="#s1">01　Primera partida</a><a href="#s2">02　Versiones y alcance</a><a href="#s3">03　Supervivientes</a><a href="#s4">04　Combate y arsenal</a><a href="#s5">05　Economía y defensas</a><a href="#s6">06　Potenciadores y mutaciones</a><a href="#s7">07　Hordas y oleadas</a><a href="#s8">08　Mapas y ambientación</a><a href="#s9">09　Android y red local</a><a href="#s10">10　Arquitectura de Rust</a></nav><article>
+<section id="s1"><h2><small>01</small>Primera partida</h2><p>Un grupo de supervivientes queda atrapado en un complejo industrial en cuarentena. En cada descanso hay que decidir qué comprar, qué entrada defender y quién se arriesga a salir del refugio para reparar el generador.</p>
+<aside><b>Decisiones confirmadas</b><ul><li>Personajes predeterminados con habilidades propias. Varios amigos pueden elegir el mismo personaje y cualquiera puede usar todas las armas.</li><li>La primera versión usa armas convencionales. El sistema admitirá proyectiles y efectos fantásticos cuando ampliemos el arsenal.</li><li>El primer mapa será cerrado. La simulación también deberá funcionar con otras distribuciones, tamaños y objetivos.</li></ul></aside>
+<h3>Cómo transcurre una partida</h3><ol><li>El anfitrión crea una sala, configura el fuego amigo y elige el mapa. Cada jugador elige personaje.</li><li>El equipo compra munición, coloca defensas y cubre las entradas.</li><li>Durante la oleada, los jugadores ganan dinero, recogen botín y rescatan compañeros.</li><li>Durante el descanso, se curan, reparan defensas, exploran y mejoran el equipo. Cada tres oleadas eligen una mutación y cada cinco se enfrentan a un jefe.</li><li>En el modo de extracción, el equipo cumple objetivos y puede evacuar tras la oleada 20. También podrá seguir en supervivencia infinita. Si todos mueren, termina la partida.</li></ol>
+<p>El diseño completo apunta a partidas de 20 a 60 minutos, en solitario o con hasta ocho personas en una red local. Los valores de balance y rendimiento son puntos de partida para las pruebas.</p></section>
+<section id="s2"><h2><small>02</small>Versiones y alcance</h2><h3>0.0.1 · Validación técnica</h3><p>Compilar una APK de Rust con Bevy. Mover un personaje con controles táctiles y cámara cenital en un mapa de prueba. Conectar dos jugadores por LAN y mostrar FPS y latencia. Comprobar que ambos ven los movimientos del otro.</p>
+<h3>0.1.0 · Primera versión jugable</h3><p>Resistir diez oleadas en un recinto industrial abandonado, en solitario o con hasta cuatro jugadores por LAN. Incluir personajes predeterminados, pistola, escopeta, rifle de asalto, tres tipos de zombis, reanimación, tienda entre oleadas y menú para crear y buscar partidas.</p>
+<h3>Ampliaciones</h3><p>Los apartados siguientes describen el diseño completo. La plantilla de seis personajes, los jefes, la ruleta, las mutaciones, la electricidad, la extracción y las ocho plazas se incorporarán por etapas. Las armas fantásticas quedan fuera de la primera entrega.</p>
+<h3>Orden de desarrollo</h3><ol><li>Motor, cámara, movimiento y mapa.</li><li>LAN y sincronización entre plataformas.</li><li>Combate, armas, daño y salud.</li><li>IA, navegación y oleadas.</li><li>Economía, tienda y progresión.</li><li>Construcción y red eléctrica.</li><li>Iluminación, partículas y sonido.</li><li>Jefes, mapas adicionales y optimización.</li></ol></section>
+<section id="s3"><h2><small>03</small>Supervivientes</h2><p>Cada personaje tiene estadísticas base, una desventaja leve, una pasiva, una activa con tiempo de recarga y una definitiva que se carga al participar en combate. Quedan por ajustar las desventajas, los tiempos y los valores de cada perfil.</p><table>
+<tr><th>Perfil</th><th>Pasiva</th><th>Activa</th><th>Definitiva</th></tr>
+<tr><td>Soldado</td><td data-label="Pasiva">Menor retroceso</td><td data-label="Activa">Recarga instantánea</td><td data-label="Definitiva">Munición infinita temporal</td></tr>
+<tr><td>Médico</td><td data-label="Pasiva">Regeneración lenta</td><td data-label="Activa">Curación en área</td><td data-label="Definitiva">Revive aliados cercanos</td></tr>
+<tr><td>Ingeniero</td><td data-label="Pasiva">Reparaciones económicas</td><td data-label="Activa">Torreta automática</td><td data-label="Definitiva">Dron de combate</td></tr>
+<tr><td>Berserker</td><td data-label="Pasiva">Recupera vida al matar en combate cercano</td><td data-label="Activa">Embestida</td><td data-label="Definitiva">Furia y resistencia</td></tr>
+<tr><td>Cazador</td><td data-label="Pasiva">Más daño crítico</td><td data-label="Activa">Marca enemigos</td><td data-label="Definitiva">Disparos perforantes</td></tr>
+<tr><td>Científico</td><td data-label="Pasiva">Resiste efectos negativos</td><td data-label="Activa">Granada química</td><td data-label="Definitiva">Nube de infección</td></tr></table><h3>Caer y volver al combate</h3><p>Al llegar a cero de vida, el jugador tiene 30 segundos para arrastrarse y disparar con una pistola mientras espera ayuda. Si nadie lo reanima, pasa a espectador. Si el equipo sobrevive, vuelve al terminar la oleada con equipo básico, parte de su dinero y todas sus mutaciones.</p></section>
+<section id="s4"><h2><small>04</small>Combate y arsenal</h2><p>Apuntado libre de 360°, retroceso, dispersión, recarga manual, munición limitada, impactos críticos, penetración y colisiones. El combate cercano, las granadas, las minas y los cócteles molotov permiten defender pasos estrechos.</p>
+<h3>Seis espacios de inventario</h3><p>Arma principal, secundaria, arma cuerpo a cuerpo, granada, consumible y equipo especial. Un toque alterna entre las dos armas de fuego. Se pueden soltar objetos para los compañeros.</p>
+<h3>Cómo conseguir armas</h3><ul><li>La tienda vende modelos concretos a precios conocidos.</li><li>La ruleta física cobra dinero de la partida por cada tirada. Se puede aceptar el arma, rechazarla o dejarla para un aliado. Puede cambiar de ubicación tras varias tiradas y ofrecer modelos exclusivos.</li><li>Los cofres, enemigos especiales y jefes pueden soltar armas, accesorios y recursos.</li></ul><table>
+<tr><th>Rareza</th><th>Probabilidad</th><th>Modificadores</th></tr>
+<tr><td>Común</td><td data-label="Probabilidad">45 %</td><td data-label="Modificadores">0</td></tr>
+<tr><td>Poco común</td><td data-label="Probabilidad">30 %</td><td data-label="Modificadores">1</td></tr>
+<tr><td>Rara</td><td data-label="Probabilidad">15 %</td><td data-label="Modificadores">2</td></tr>
+<tr><td>Épica</td><td data-label="Probabilidad">7 %</td><td data-label="Modificadores">3</td></tr>
+<tr><td>Legendaria</td><td data-label="Probabilidad">2,5 %</td><td data-label="Modificadores">4</td></tr>
+<tr><td>Mítica</td><td data-label="Probabilidad">0,5 %</td><td data-label="Modificadores">4 y un efecto exclusivo</td></tr></table><h3>Variantes y evolución</h3><p>Un mismo modelo puede tener estadísticas y modificadores distintos. Como referencia, un AK-47 común haría 32 de daño con 30 cartuchos y 600 disparos por minuto. Una variante legendaria futura podría alcanzar 48 de daño, 45 cartuchos y 720 disparos por minuto, con efectos como balas incendiarias, explosión al matar y recarga un 20 % más rápida.</p>
+<p>La estación de modificación permite invertir dinero en cinco niveles sucesivos de mejora. Primero aumenta el daño, luego el cargador y la cadencia. Los niveles IV y V añaden un elemento y una evolución especial. Se pueden reciclar armas o gastar recursos para volver a sortear modificadores.</p>
+<p>El arsenal podrá crecer con subfusiles, ametralladoras, rifles de precisión, lanzallamas, explosivos y armas experimentales. Entre los efectos futuros están fuego continuo, congelación, electricidad en cadena, veneno contagioso, explosión en área y sangrado acumulativo. Rayos, misiles guiados y proyectiles que atraen enemigos son ejemplos de nuevas trayectorias y efectos.</p></section>
+<section id="s5"><h2><small>05</small>Economía y defensas</h2><p>El dinero es individual y transferible. Sirve para armas, munición, mejoras, potenciadores y ruleta. Todas las compras usan recursos de la partida. El juego no tendrá microtransacciones.</p><table>
+<tr><th>Acción</th><th>Recompensa</th></tr>
+<tr><td>Eliminar un zombi</td><td data-label="Recompensa">$50</td></tr>
+<tr><td>Asistencia</td><td data-label="Recompensa">$25</td></tr>
+<tr><td>Baja crítica</td><td data-label="Recompensa">+$20</td></tr>
+<tr><td>Eliminar un especial</td><td data-label="Recompensa">$200</td></tr>
+<tr><td>Reanimar a un aliado</td><td data-label="Recompensa">$300</td></tr>
+<tr><td>Completar la oleada</td><td data-label="Recompensa">$500</td></tr>
+<tr><td>Derrotar a un jefe</td><td data-label="Recompensa">$2.000</td></tr></table><h3>Chatarra compartida</h3><p>Explorar, reciclar armas y abatir enemigos especiales aporta chatarra al equipo. Se gasta en abrir zonas, construir y mejorar defensas o reparar generadores. La colocación es libre dentro de las zonas permitidas.</p>
+<h3>Cuando se apaga la luz</h3><p>El equipo instala barricadas de madera o metal, torretas, trampas eléctricas, puertas reforzadas, estaciones médicas y reflectores. Los generadores consumen combustible. Si los zombis destruyen uno, las luces, las torretas y las puertas eléctricas conectadas dejan de funcionar. El grupo debe cubrir a quien salga a repararlo.</p></section>
+<section id="s6"><h2><small>06</small>Potenciadores y mutaciones</h2><h3>Botín temporal para todo el equipo</h3><table>
+<tr><th>Nombre</th><th>Efecto</th><th>Duración</th></tr>
+<tr><td>Exterminio</td><td data-label="Efecto">Mata de un golpe a enemigos normales</td><td data-label="Duración">20 s</td></tr>
+<tr><td>Fortuna</td><td data-label="Efecto">Dinero doble</td><td data-label="Duración">30 s</td></tr>
+<tr><td>Suministros</td><td data-label="Efecto">Repone munición</td><td data-label="Duración">Al recoger</td></tr>
+<tr><td>Sobrecarga</td><td data-label="Efecto">Munición infinita</td><td data-label="Duración">15 s</td></tr>
+<tr><td>Fortaleza</td><td data-label="Efecto">Invulnerabilidad</td><td data-label="Duración">10 s</td></tr>
+<tr><td>Purga</td><td data-label="Efecto">Elimina a los enemigos normales presentes</td><td data-label="Duración">Al recoger</td></tr>
+<tr><td>Reconstrucción</td><td data-label="Efecto">Repara barricadas</td><td data-label="Duración">Al recoger</td></tr>
+<tr><td>Congelación</td><td data-label="Efecto">Ralentiza enemigos</td><td data-label="Duración">20 s</td></tr></table><h3>Máquinas de mejoras personales</h3><p>Las compras duran la partida. Cada jugador empieza con un límite ampliable de cuatro efectos simultáneos.</p><table>
+<tr><th>Mejora</th><th>Beneficio</th></tr>
+<tr><td>Corazón de acero</td><td data-label="Beneficio">+50 % de vida máxima</td></tr>
+<tr><td>Manos rápidas</td><td data-label="Beneficio">+40 % de velocidad de recarga</td></tr>
+<tr><td>Adrenalina</td><td data-label="Beneficio">+20 % de velocidad de movimiento</td></tr>
+<tr><td>Gatillo fácil</td><td data-label="Beneficio">+25 % de cadencia</td></tr>
+<tr><td>Vampirismo</td><td data-label="Beneficio">Recupera vida al infligir daño</td></tr>
+<tr><td>Tercer brazo</td><td data-label="Beneficio">Otra arma de fuego</td></tr>
+<tr><td>Segunda oportunidad</td><td data-label="Beneficio">Una autorreanimación</td></tr>
+<tr><td>Bolsillos profundos</td><td data-label="Beneficio">+50 % de capacidad de munición</td></tr>
+<tr><td>Ojo clínico</td><td data-label="Beneficio">+15 % de probabilidad de crítico</td></tr></table><h3>Una elección cada tres oleadas</h3><p>Cada jugador recibe tres mutaciones aleatorias y conserva una. Se acumulan hasta el final de la partida, incluso tras morir. Una elección podría enfrentar Combustión, que hace explotar enemigos al morir, con Rebote, que permite dos rebotes, y Sacrificio, que concede un 40 % más de daño a cambio de un 20 % de vida máxima.</p><p>Una combinación avanzada podría duplicar proyectiles, hacerlos rebotar, encadenar descargas eléctricas y recuperar munición con impactos críticos.</p></section>
+<section id="s7"><h2><small>07</small>Hordas y oleadas</h2><table>
+<tr><th>Enemigo</th><th>Amenaza</th></tr>
+<tr><td>Caminante</td><td data-label="Amenaza">Lento y débil, ataca en masa</td></tr>
+<tr><td>Corredor</td><td data-label="Amenaza">Recorta distancias rápidamente</td></tr>
+<tr><td>Coloso</td><td data-label="Amenaza">Resiste disparos y rompe barricadas</td></tr>
+<tr><td>Escupidor</td><td data-label="Amenaza">Lanza ácido desde lejos</td></tr>
+<tr><td>Explosivo</td><td data-label="Amenaza">Detona cerca del equipo</td></tr>
+<tr><td>Acechador</td><td data-label="Amenaza">Embosca desde la oscuridad</td></tr>
+<tr><td>Invocador</td><td data-label="Amenaza">Atrae más infectados</td></tr>
+<tr><td>Aberración</td><td data-label="Amenaza">Jefe con varias fases</td></tr></table><p>La dificultad combina cantidad, composición, velocidad, resistencia y comportamiento. El esquema completo introduce jefes cada cinco oleadas.</p><table>
+<tr><th>Oleada</th><th>Encuentro</th></tr>
+<tr><td>1–4</td><td data-label="Encuentro">Enemigos básicos</td></tr>
+<tr><td>5</td><td data-label="Encuentro">Primer jefe</td></tr>
+<tr><td>6–9</td><td data-label="Encuentro">Corredores y especiales</td></tr>
+<tr><td>10</td><td data-label="Encuentro">Segundo jefe</td></tr>
+<tr><td>11–14</td><td data-label="Encuentro">Blindados</td></tr>
+<tr><td>15</td><td data-label="Encuentro">Jefe y evento ambiental</td></tr>
+<tr><td>16–19</td><td data-label="Encuentro">Hordas masivas</td></tr>
+<tr><td>20</td><td data-label="Encuentro">Jefe principal y extracción opcional</td></tr>
+<tr><td>21 en adelante</td><td data-label="Encuentro">Supervivencia infinita</td></tr></table><p>Los eventos aleatorios incluyen apagón, niebla densa, lluvia ácida, hordas de corredores o explosivos, suministros aéreos, descuentos en la ruleta, comerciante especial y dos jefes simultáneos.</p></section>
+<section id="s8"><h2><small>08</small>Mapas y ambientación</h2><p>La primera zona industrial tendrá límites cerrados. Dentro del recinto, las rutas entre salas y las entradas defendibles permiten decidir cuándo resistir y cuándo retroceder. Una puerta desbloqueable puede abrir un atajo y dejar otro flanco expuesto.</p>
+<h3>Variedad de escenarios</h3><p>Cada mapa define límites, colisiones, conexiones, puntos de aparición, zonas de construcción, máquinas, red eléctrica y objetivos. Las reglas de oleada consultan esos datos sin depender del nombre del mapa ni de coordenadas fijas. Esto permite añadir otras arenas cerradas, edificios conectados y áreas abiertas con exploración, secretos, puzles y objetivos secundarios.</p>
+<h3>Dirección artística</h3><p>Pixel art cenital oscuro y detallado, animaciones direccionales, linternas, sombras dinámicas, niebla, partículas y sonido espacial. Sangre, desmembramiento, casquillos y cadáveres persistentes tendrán límites ajustables según el rendimiento. El arte original incluirá escenarios, vehículos abandonados, armas, personajes, iconos, logotipo y pantalla de inicio, con música ambiental y efectos propios.</p></section>
+<section id="s9"><h2><small>09</small>Android y red local</h2><h3>Controles y rendimiento</h3><p>Pantalla horizontal adaptable. El pulgar izquierdo mueve al personaje y el derecho apunta y dispara. Botones para cambiar de arma, recargar, interactuar, usar habilidades y lanzar granadas. Asistencia de apuntado configurable y soporte para mandos. El HUD muestra vida, protección, munición y oleada.</p><p>Se probará en teléfonos físicos con Android 9 o superior, ARM64, 60 FPS con opción de 30 y 100 zombis simultáneos inicialmente. El rendimiento con cientos de enemigos se evaluará mediante pruebas de carga.</p>
+<h3>Una partida sin internet</h3><p>Android y PC comparten partida por WiFi local o punto de acceso de un teléfono, sin cuenta ni conexión externa. Descubrimiento automático de salas y conexión manual por IP. Un jugador aloja el servidor y participa en la partida. Se contempla un servidor dedicado.</p>
+<p>El servidor valida entradas, simula IA y física, resuelve daños, compras, botín y sorteos, y sincroniza inventarios, oleadas y mapa por UDP. El cliente predice su movimiento, corrige discrepancias e interpola entidades remotas. Para hordas grandes se priorizan cambios relevantes para cada jugador.</p>
+<h3>Después de cada partida</h3><p>El perfil local guarda nivel de cuenta, experiencia por personaje, estadísticas, récords y logros. Desbloquea personajes, aspectos, armas para la ruleta y mutaciones. La progresión amplía opciones y evita que la antigüedad otorgue una ventaja desproporcionada.</p></section>
+<section id="s10"><h2><small>10</small>Arquitectura de Rust</h2><p>Un mismo núcleo de reglas sirve para jugar en solitario y por LAN. El proyecto podrá repartir módulos en paquetes de un workspace de Cargo manteniendo tres responsabilidades separadas.</p><table>
+<tr><th>Ruta</th><th>Responsabilidad</th></tr>
+<tr><td>src/game/</td><td data-label="Responsabilidad">Personajes, enemigos, IA, armas, habilidades, efectos, combate, economía, inventario, oleadas y mundo</td></tr>
+<tr><td>src/integrations/</td><td data-label="Responsabilidad">Red, Android, escritorio, entrada, audio, persistencia y adaptadores de plataforma</td></tr>
+<tr><td>src/screens/</td><td data-label="Responsabilidad">Menú, sala, partida, tienda, inventario, ajustes y resultados</td></tr>
+<tr><td>tests/</td><td data-label="Responsabilidad">Todas las pruebas, separadas del código de producción</td></tr>
+<tr><td>data/</td><td data-label="Responsabilidad">Estadísticas, armas, enemigos, balance y oleadas</td></tr>
+<tr><td>assets/</td><td data-label="Responsabilidad">Sprites, mapas, audio, fuentes y sombreadores</td></tr>
+<tr><td>docs/</td><td data-label="Responsabilidad">Diseño y decisiones</td></tr></table><h3>Cómo se amplía una regla</h3><p>Las integraciones traducen gestos, teclado, mando o paquetes de red en acciones del juego. El núcleo resuelve las acciones y emite eventos. Las pantallas representan el resultado. Las reglas no dependen de Android, la LAN ni el renderizado.</p>
+<p>El modelo de arma separa estadísticas, patrón de disparo, trayectoria, impacto y modificadores. Un rifle aplica daño directo. Para incorporar una descarga encadenada se añade un efecto de impacto que selecciona otros objetivos y reutiliza el cálculo de daño. La tienda y el inventario siguen trabajando con el mismo formato de arma.</p>
+<p>Armas, habilidades, mutaciones y potenciadores comparten efectos como la quemadura. Los eventos limitan la profundidad y el número de activaciones para evitar bucles infinitos.</p>
+<p><code>OnShoot · OnHit · OnCriticalHit · OnKill · OnReload · OnDamageTaken · OnDeath · OnRevive · OnWaveStarted · OnWaveCompleted</code></p>
+<h3>Herramientas previstas</h3><p>Rust y Bevy con ECS, Avian2D para física, Lightyear para replicación, Serde y RON para datos, Tiled para mapas y Bevy Audio para sonido. Campos de flujo y particionamiento espacial para que los enemigos compartan rutas y consulten vecinos cercanos.</p>
+<h3>Calidad y distribución</h3><p>Código autoexplicativo, nombres descriptivos en inglés y sin comentarios. Pocas pruebas, todas en <code>tests/</code>. Priorizar transacciones sin cobros duplicados, transición entre derribo, reanimación y muerte, y cierre de oleadas sincronizado.</p>
+<p>Automatizar con GitHub Actions las pruebas y compilaciones para Linux y Android con SDK y NDK. Descargar la APK y validar controles, fluidez y conexión entre dispositivos físicos. La compatibilidad de las bibliotecas y las metas de rendimiento quedan pendientes de validación.</p></section><a href="#inicio">↑ Volver al índice</a></article></main></html>
