@@ -1,0 +1,12 @@
+[
+    (number: 1, count: 15, boss: None, description: "Caminantes"),
+    (number: 2, count: 25, boss: None, description: "Corredores"),
+    (number: 3, count: 35, boss: None, description: "Reptantes y primera mutación"),
+    (number: 4, count: 45, boss: None, description: "Explosivos"),
+    (number: 5, count: 30, boss: Some("executioner"), description: "Escupidores y El Verdugo"),
+    (number: 6, count: 60, boss: None, description: "Blindados y segunda mutación"),
+    (number: 7, count: 75, boss: None, description: "Acechadores"),
+    (number: 8, count: 90, boss: None, description: "Colosos"),
+    (number: 9, count: 120, boss: None, description: "Horda masiva y tercera mutación"),
+    (number: 10, count: 60, boss: Some("abomination"), description: "La Abominación"),
+]

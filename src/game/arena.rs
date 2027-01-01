@@ -1,0 +1,549 @@
+use super::{
+    abilities::{AbilityKit, SkillAction},
+    catalog::GameCatalog,
+    models::{Difficulty, WeaponDefinition},
+    session::{PlayerCommand, TICKS_PER_SECOND},
+    waves::{Spawn, WaveScheduler},
+};
+
+const PLAYER_RADIUS: f32 = 10.0;
+const HALF_WIDTH: f32 = 420.0;
+const HALF_HEIGHT: f32 = 175.0;
+const PLAYER_SPEED: f32 = 158.0;
+const DOORS: [[f32; 2]; 8] = [
+    [-399., 75.],
+    [399., -75.],
+    [-150., -154.],
+    [150., 154.],
+    [399., 75.],
+    [-399., -75.],
+    [150., -154.],
+    [-150., 154.],
+];
+
+#[derive(Debug, Clone)]
+pub struct Enemy {
+    pub position: [f32; 2],
+    pub boss: bool,
+    pub health: u32,
+    pub id: String,
+    damage: u32,
+    speed: f32,
+    maximum_health: u32,
+    spit_delay: u32,
+}
+
+impl Enemy {
+    fn spawn(template: Spawn, position: [f32; 2]) -> Self {
+        Self {
+            position,
+            boss: template.boss,
+            health: template.health,
+            id: template.id,
+            damage: template.damage,
+            speed: template.speed,
+            maximum_health: template.health,
+            spit_delay: TICKS_PER_SECOND,
+        }
+    }
+    pub fn radius(&self) -> f32 {
+        if self.boss {
+            19.0
+        } else if self.id == "colossus" {
+            14.0
+        } else {
+            9.0
+        }
+    }
+    fn speed_at(&self, tick: u32) -> f32 {
+        let multiplier = match self.id.as_str() {
+            "executioner" if self.health * 5 <= self.maximum_health * 2 => 1.7,
+            "runner" if tick % 75 > 45 => 0.55,
+            "stalker" if tick % 96 < 8 => 1.8,
+            "abomination" if self.health <= self.maximum_health / 3 => 1.9,
+            "abomination" if self.health <= self.maximum_health * 2 / 3 => 1.4,
+            _ => 1.0,
+        };
+        self.speed * multiplier
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct Acid {
+    pub position: [f32; 2],
+    pub radius: f32,
+    pub landing: [f32; 2],
+    damage: u32,
+    flight_ticks: u32,
+    life_ticks: u32,
+}
+
+impl Acid {
+    fn launch(position: [f32; 2], landing: [f32; 2], damage: u32) -> Self {
+        let flight_ticks = TICKS_PER_SECOND;
+        Self {
+            position,
+            landing,
+            damage,
+            flight_ticks,
+            radius: 4.0,
+            life_ticks: flight_ticks + 3 * TICKS_PER_SECOND,
+        }
+    }
+
+    pub fn airborne(&self) -> bool {
+        self.flight_ticks > 0
+    }
+
+    fn tick(&mut self, player: [f32; 2]) -> u32 {
+        self.life_ticks = self.life_ticks.saturating_sub(1);
+        if self.airborne() {
+            let direction = displacement(self.position, self.landing);
+            move_along(
+                &mut self.position,
+                direction,
+                1.0 / self.flight_ticks as f32,
+            );
+            self.flight_ticks -= 1;
+        }
+        if self.airborne() {
+            return 0;
+        }
+        self.radius = 24.0;
+        if length(displacement(self.position, player)) <= self.radius + PLAYER_RADIUS {
+            if self.life_ticks == 3 * TICKS_PER_SECOND {
+                self.damage
+            } else {
+                self.damage.div_ceil(3)
+            }
+        } else {
+            0
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct Arena {
+    pub player: [f32; 2],
+    pub health: u32,
+    pub max_health: u32,
+    pub armor: u32,
+    pub magazine: u16,
+    pub enemies: Vec<Enemy>,
+    pub acid: Vec<Acid>,
+    pub wave: u8,
+    pub kills: u32,
+    pub outcome: Option<bool>,
+    pub remaining_break_ticks: u32,
+    pub reload_ticks: u32,
+    pub weapon: String,
+    pub aim: [f32; 2],
+    pub flash_ticks: u32,
+    pub cash: u32,
+    pub abilities: AbilityKit,
+    turret: [f32; 2],
+    capacity: u16,
+    total_shots: u32,
+    scheduler: WaveScheduler,
+    tick_number: u32,
+    fire_ticks: u32,
+    invulnerability_ticks: u32,
+    door: usize,
+}
+
+fn displacement(from: [f32; 2], to: [f32; 2]) -> [f32; 2] {
+    [to[0] - from[0], to[1] - from[1]]
+}
+
+fn length([x, y]: [f32; 2]) -> f32 {
+    x.hypot(y)
+}
+
+fn limit_position(point: &mut [f32; 2], radius: f32) {
+    point[0] = point[0].clamp(-HALF_WIDTH + radius, HALF_WIDTH - radius);
+    point[1] = point[1].clamp(-HALF_HEIGHT + radius, HALF_HEIGHT - radius);
+}
+
+fn move_along(position: &mut [f32; 2], direction: [f32; 2], distance: f32) {
+    position[0] += direction[0] * distance;
+    position[1] += direction[1] * distance;
+}
+
+fn prototype_weapon(catalog: &GameCatalog, wave: u8) -> &WeaponDefinition {
+    let id = match wave {
+        1 => "glock_17",
+        2 => "mp5",
+        3 => "ak_47",
+        4 => "m4a1",
+        5..=7 => "m249",
+        _ => "minigun",
+    };
+    catalog
+        .weapons
+        .iter()
+        .find(|w| w.id == id)
+        .unwrap_or(&catalog.weapons[0])
+}
+
+impl Arena {
+    pub fn new(catalog: &GameCatalog, character: usize) -> Self {
+        let profile = catalog
+            .characters
+            .get(character)
+            .unwrap_or(&catalog.characters[0]);
+        let gun = prototype_weapon(catalog, 1);
+        Self {
+            player: [0.0, 0.0],
+            health: profile.health,
+            max_health: profile.health,
+            armor: 0,
+            magazine: gun.magazine,
+            enemies: Vec::new(),
+            acid: Vec::new(),
+            wave: 1,
+            kills: 0,
+            outcome: None,
+            remaining_break_ticks: 0,
+            reload_ticks: 0,
+            weapon: gun.id.clone(),
+            aim: [1., 0.],
+            flash_ticks: 0,
+            cash: 0,
+            abilities: AbilityKit::new(catalog, &profile.id).expect("validated character"),
+            turret: [0.0, 0.0],
+            capacity: gun.magazine,
+            total_shots: 0,
+            scheduler: WaveScheduler::new(1, catalog, Difficulty::default(), 1)
+                .expect("validated opening wave"),
+            tick_number: 0,
+            fire_ticks: 0,
+            invulnerability_ticks: 0,
+            door: 0,
+        }
+    }
+
+    pub fn active(&mut self) {
+        if self.outcome.is_none()
+            && self.remaining_break_ticks == 0
+            && let Some(action) = self.abilities.active()
+        {
+            self.perform(action);
+        }
+    }
+
+    pub fn ultimate(&mut self) {
+        if self.outcome.is_none()
+            && self.remaining_break_ticks == 0
+            && let Some(action) = self.abilities.ultimate()
+        {
+            self.perform(action);
+        }
+    }
+
+    fn perform(&mut self, action: SkillAction) {
+        match action {
+            SkillAction::InstantReload | SkillAction::InfiniteAmmo => {
+                self.magazine = self.capacity;
+                self.reload_ticks = 0;
+            }
+            SkillAction::AreaHeal => self.health = self.max_health.min(self.health + 50),
+            SkillAction::MassRevive => {
+                self.health = self.max_health;
+                self.invulnerability_ticks = 2 * TICKS_PER_SECOND;
+            }
+            SkillAction::Dash => {
+                move_along(&mut self.player, self.aim, 125.0);
+                limit_position(&mut self.player, PLAYER_RADIUS);
+                self.invulnerability_ticks = TICKS_PER_SECOND / 2;
+                self.area_damage(self.player, 65.0, 120);
+            }
+            SkillAction::ChemicalGrenade => {
+                let mut center = self.player;
+                move_along(&mut center, self.aim, 130.);
+                limit_position(&mut center, 0.);
+                self.area_damage(center, 125., 240);
+            }
+            SkillAction::AutoTurret => self.turret = self.player,
+            SkillAction::CombatDrone
+            | SkillAction::MarkTargets
+            | SkillAction::InfectionCloud
+            | SkillAction::Fury
+            | SkillAction::PiercingShots => {}
+        }
+    }
+
+    fn area_damage(&mut self, origin: [f32; 2], radius: f32, damage: u32) {
+        for enemy in &mut self.enemies {
+            if length(displacement(origin, enemy.position)) <= radius {
+                enemy.health = enemy.health.saturating_sub(damage);
+            }
+        }
+    }
+
+    fn tick_skills(&mut self, elapsed: u32) {
+        let recovered = self.abilities.tick(elapsed);
+        self.health = self.max_health.min(self.health + recovered);
+        if !self.tick_number.is_multiple_of(6) {
+            return;
+        }
+        if self.abilities.running(SkillAction::InfectionCloud) {
+            self.area_damage(self.player, 130., 50)
+        }
+        for (ability, origin) in [
+            (SkillAction::AutoTurret, self.turret),
+            (SkillAction::CombatDrone, self.player),
+        ] {
+            if self.abilities.running(ability)
+                && let Some(enemy) =
+                    self.enemies
+                        .iter_mut()
+                        .filter(|e| e.health > 0)
+                        .min_by(|a, b| {
+                            length(displacement(origin, a.position))
+                                .total_cmp(&length(displacement(origin, b.position)))
+                        })
+                && length(displacement(origin, enemy.position)) <= 300.0
+            {
+                enemy.health = enemy.health.saturating_sub(65);
+            }
+        }
+    }
+
+    pub fn tick(&mut self, catalog: &GameCatalog, input: PlayerCommand) {
+        if self.outcome.is_some() {
+            return;
+        }
+        self.tick_number = self.tick_number.wrapping_add(1);
+        self.invulnerability_ticks = self.invulnerability_ticks.saturating_sub(1);
+        self.flash_ticks = self.flash_ticks.saturating_sub(1);
+        let movement = length(input.movement);
+        if movement.is_finite() && movement > 0.0 {
+            move_along(
+                &mut self.player,
+                input.movement,
+                PLAYER_SPEED / TICKS_PER_SECOND as f32 / movement.max(1.0),
+            );
+            limit_position(&mut self.player, PLAYER_RADIUS);
+        }
+        let direction = length(input.aim);
+        if direction.is_finite() && direction > 0.001 {
+            self.aim = input.aim.map(|v| v / direction);
+        }
+        let elapsed = 1000 / TICKS_PER_SECOND + u32::from(self.tick_number.is_multiple_of(3));
+        self.tick_skills(elapsed);
+        if self.remaining_break_ticks > 0 {
+            self.remaining_break_ticks -= 1;
+            return;
+        }
+        self.spawn_group(elapsed);
+        self.fire(prototype_weapon(catalog, self.wave), input);
+        let boss_killed = self.enemies.iter().any(|e| e.boss && e.health == 0);
+        self.remove_dead();
+        if self.scheduler.complete(self.enemies.len(), boss_killed) {
+            self.finish_wave(catalog);
+            return;
+        }
+        self.move_enemies();
+        self.tick_acid();
+        self.remove_dead();
+        if self.health == 0 {
+            self.outcome = Some(false);
+        }
+    }
+
+    fn spawn_group(&mut self, elapsed: u32) {
+        for spawn in self.scheduler.advance(elapsed, self.enemies.len()) {
+            let mut position = DOORS[self.door];
+            self.door = (self.door + 1) % DOORS.len();
+            if length(displacement(position, self.player)) < 120.0 {
+                position = position.map(|c| -c);
+            }
+            self.enemies.push(Enemy::spawn(spawn, position));
+        }
+    }
+
+    fn fire(&mut self, gun: &WeaponDefinition, input: PlayerCommand) {
+        self.fire_ticks = self.fire_ticks.saturating_sub(1);
+        if self.reload_ticks > 0 {
+            self.reload_ticks -= 1;
+            if self.reload_ticks == 0 {
+                self.magazine = gun.magazine;
+            }
+            return;
+        }
+        if self.magazine == 0 || (input.reload && self.magazine < gun.magazine) {
+            self.reload_ticks = (u32::from(gun.reload_ms) * TICKS_PER_SECOND)
+                .div_ceil(1000)
+                .max(1);
+            return;
+        }
+        if !input.fire || self.fire_ticks > 0 {
+            return;
+        }
+        self.fire_ticks = (60 * TICKS_PER_SECOND).div_ceil(u32::from(gun.rpm));
+        self.flash_ticks = 2;
+        if !self.abilities.running(SkillAction::InfiniteAmmo) {
+            self.magazine -= 1
+        }
+        self.total_shots = self.total_shots.wrapping_add(1);
+        let mut damage = gun.damage;
+        if self.total_shots.is_multiple_of(10) {
+            damage = (damage as f32 * self.abilities.crit_multiplier()) as u32;
+        }
+        if self.abilities.running(SkillAction::MarkTargets)
+            || self.abilities.running(SkillAction::Fury)
+        {
+            damage *= 2;
+        }
+        let [dx, dy] = self.aim;
+        let targets = self
+            .enemies
+            .iter_mut()
+            .filter_map(|e| {
+                let [x, y] = displacement(self.player, e.position);
+                let forward = x * dx + y * dy;
+                let offset = (x * dy - y * dx).abs();
+                (forward > 0.0 && forward <= gun.range && offset <= e.radius() + 3.0)
+                    .then_some((forward, e))
+            })
+            .filter(|(_, e)| e.health > 0);
+        if self.abilities.running(SkillAction::PiercingShots) {
+            for (_, enemy) in targets {
+                enemy.health = enemy.health.saturating_sub(damage);
+            }
+        } else if let Some((_, enemy)) = targets.min_by(|a, b| a.0.total_cmp(&b.0)) {
+            enemy.health = enemy.health.saturating_sub(damage);
+        }
+    }
+
+    fn remove_dead(&mut self) {
+        self.enemies.retain(|e| {
+            if e.health > 0 {
+                return true;
+            }
+            self.kills += 1;
+            self.abilities.add_charge(if e.boss { 30 } else { 5 });
+            self.cash += if e.boss {
+                2000
+            } else if e.id == "walker" {
+                50
+            } else {
+                200
+            };
+            false
+        });
+    }
+
+    fn finish_wave(&mut self, catalog: &GameCatalog) {
+        self.cash += 500;
+        self.acid.clear();
+        if usize::from(self.wave) == catalog.waves.len() {
+            self.outcome = Some(true);
+            return;
+        }
+        self.wave += 1;
+        self.scheduler = WaveScheduler::new(self.wave, catalog, Difficulty::default(), 1)
+            .expect("validated wave");
+        self.health = self.max_health;
+        self.armor = 30;
+        let gun = prototype_weapon(catalog, self.wave);
+        self.weapon = gun.id.clone();
+        self.capacity = gun.magazine;
+        self.magazine = gun.magazine;
+        self.reload_ticks = 0;
+        self.fire_ticks = 0;
+        self.remaining_break_ticks = 5 * TICKS_PER_SECOND;
+    }
+
+    fn tick_acid(&mut self) {
+        let damage = self
+            .acid
+            .iter_mut()
+            .map(|acid| acid.tick(self.player))
+            .max()
+            .unwrap_or(0);
+        self.acid.retain(|acid| acid.life_ticks > 0);
+        if self.invulnerability_ticks == 0 && damage > 0 {
+            let reduced = self.abilities.debuff_duration(damage);
+            let absorbed = reduced.min(self.armor);
+            self.armor -= absorbed;
+            self.health = self.health.saturating_sub(reduced - absorbed);
+            self.invulnerability_ticks = TICKS_PER_SECOND / 2;
+        }
+    }
+
+    fn move_enemies(&mut self) {
+        for enemy in &mut self.enemies {
+            let delta = displacement(enemy.position, self.player);
+            let distance = length(delta);
+            let contact = PLAYER_RADIUS + enemy.radius();
+            if matches!(enemy.id.as_str(), "spitter" | "abomination") {
+                enemy.spit_delay = enemy.spit_delay.saturating_sub(1);
+                if enemy.spit_delay == 0 && distance < 330.0 {
+                    self.acid
+                        .push(Acid::launch(enemy.position, self.player, enemy.damage));
+                    enemy.spit_delay = TICKS_PER_SECOND * if enemy.boss { 2 } else { 4 };
+                }
+                if !enemy.boss && (contact + 0.01..=200.).contains(&distance) {
+                    continue;
+                }
+            }
+            if distance > contact + 0.01 {
+                let step = (enemy.speed_at(self.tick_number) / TICKS_PER_SECOND as f32)
+                    .min(distance - contact);
+                move_along(&mut enemy.position, delta, step / distance);
+            } else if self.invulnerability_ticks == 0 {
+                let damage = if self.abilities.running(SkillAction::Fury) {
+                    enemy.damage.div_ceil(2)
+                } else {
+                    enemy.damage
+                };
+                let absorbed = damage.min(self.armor);
+                self.armor -= absorbed;
+                self.health = self.health.saturating_sub(damage - absorbed);
+                self.invulnerability_ticks = TICKS_PER_SECOND / 2;
+                if enemy.id == "explosive" {
+                    enemy.health = 0
+                }
+            }
+        }
+        separate_horde(&mut self.enemies, self.player);
+    }
+}
+
+fn separate_horde(enemies: &mut [Enemy], player: [f32; 2]) {
+    enemies.sort_unstable_by(|a, b| a.position[0].total_cmp(&b.position[0]));
+    for index in 0..enemies.len() {
+        let (left, right) = enemies.split_at_mut(index + 1);
+        let a = &mut left[index];
+        for b in right {
+            let delta = displacement(a.position, b.position);
+            if delta[0] > a.radius() + 19.0 {
+                break;
+            }
+            let distance = length(delta);
+            let overlap = a.radius() + b.radius() - distance;
+            if overlap > 0.0 {
+                let axis = if distance < 0.001 {
+                    [1.0, 0.0]
+                } else {
+                    delta.map(|v| v / distance)
+                };
+                move_along(&mut a.position, axis, -overlap * 0.5);
+                move_along(&mut b.position, axis, overlap * 0.5);
+            }
+        }
+        let delta = displacement(player, a.position);
+        let distance = length(delta);
+        let radius = a.radius();
+        if distance < PLAYER_RADIUS + radius {
+            let axis = if distance < 0.001 {
+                [1.0, 0.0]
+            } else {
+                delta.map(|v| v / distance)
+            };
+            move_along(&mut a.position, axis, PLAYER_RADIUS + radius - distance);
+        }
+        limit_position(&mut a.position, radius);
+    }
+}

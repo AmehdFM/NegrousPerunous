@@ -1,0 +1,10 @@
+[
+    (id: "walker", name: "Caminante", health: 100, damage: 15, speed: 45.0, debut: 1, behavior: "Persigue en grupo"),
+    (id: "runner", name: "Corredor", health: 65, damage: 12, speed: 145.0, debut: 2, behavior: "Acelera en tramos cortos"),
+    (id: "crawler", name: "Reptante", health: 80, damage: 15, speed: 75.0, debut: 3, behavior: "Ralentiza al atacar"),
+    (id: "explosive", name: "Explosivo", health: 120, damage: 60, speed: 75.0, debut: 4, behavior: "Detona tras avisar"),
+    (id: "spitter", name: "Escupidor", health: 150, damage: 20, speed: 45.0, debut: 5, behavior: "Crea charcos corrosivos"),
+    (id: "armored", name: "Blindado", health: 350, damage: 25, speed: 45.0, debut: 6, behavior: "Armadura destruible"),
+    (id: "stalker", name: "Acechador", health: 180, damage: 30, speed: 110.0, debut: 7, behavior: "Flanquea y salta"),
+    (id: "colossus", name: "Coloso", health: 850, damage: 45, speed: 45.0, debut: 8, behavior: "Embiste y rompe barricadas"),
+]

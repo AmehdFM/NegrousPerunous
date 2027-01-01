@@ -1,0 +1,14 @@
+[
+    (effect: (id: "steel_heart", name: "Corazón de acero", description: "+50 % de vida máxima"), price: 2500),
+    (effect: (id: "adrenaline", name: "Adrenalina", description: "+25 % de velocidad"), price: 2000),
+    (effect: (id: "quick_hands", name: "Manos rápidas", description: "+40 % de velocidad de recarga"), price: 2000),
+    (effect: (id: "easy_trigger", name: "Gatillo fácil", description: "+25 % de cadencia"), price: 3000),
+    (effect: (id: "keen_eye", name: "Ojo clínico", description: "+15 puntos porcentuales de probabilidad crítica"), price: 2500),
+    (effect: (id: "vampirism", name: "Vampirismo", description: "Recupera el 2 % del daño infligido"), price: 4000),
+    (effect: (id: "deep_pockets", name: "Bolsillos profundos", description: "+50 % de munición de reserva"), price: 1500),
+    (effect: (id: "iron_skin", name: "Piel de hierro", description: "−20 % de daño recibido"), price: 3500),
+    (effect: (id: "third_arm", name: "Tercer brazo", description: "Un arma adicional"), price: 4000),
+    (effect: (id: "second_chance", name: "Segunda oportunidad", description: "Una autorreanimación"), price: 5000),
+    (effect: (id: "greed", name: "Avaricia", description: "+25 % de ingresos por bajas"), price: 2500),
+    (effect: (id: "demolitionist", name: "Demolicionista", description: "+50 % de daño explosivo"), price: 3000),
+]

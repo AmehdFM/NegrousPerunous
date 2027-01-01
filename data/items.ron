@@ -1,0 +1,10 @@
+[
+    (id: "grenade", name: "Granada de fragmentación", category: "Lanzable", description: "Daño inmediato en área"),
+    (id: "molotov", name: "Cóctel molotov", category: "Lanzable", description: "Incendia una zona"),
+    (id: "flashbang", name: "Granada aturdidora", category: "Lanzable", description: "Incapacita temporalmente"),
+    (id: "mine", name: "Mina terrestre", category: "Lanzable", description: "Detona por proximidad"),
+    (id: "decoy", name: "Bomba señuelo", category: "Lanzable", description: "Atrae zombis antes de explotar"),
+    (id: "medkit", name: "Botiquín", category: "Equipo", description: "Recupera salud"),
+    (id: "vest", name: "Chaleco antibalas", category: "Equipo", description: "Aporta protección"),
+    (id: "ammo_box", name: "Caja de munición", category: "Equipo", description: "Reabastece al equipo"),
+]

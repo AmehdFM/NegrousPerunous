@@ -1,0 +1,6 @@
+[
+    (id:"barricade", name:"Barricada", description:"Bloquea pasos", scrap_cost:10, health:350, needs_power:false),
+    (id:"turret", name:"Torreta", description:"Dispara a los infectados", scrap_cost:45, health:180, needs_power:true),
+    (id:"electric_trap", name:"Trampa eléctrica", description:"Descarga al cruzar", scrap_cost:25, health:120, needs_power:true),
+    (id:"spotlight", name:"Reflector", description:"Ilumina un sector", scrap_cost:15, health:90, needs_power:true),
+]

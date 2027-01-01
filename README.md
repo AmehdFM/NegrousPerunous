@@ -1,5 +1,23 @@
 # NegrousPerunous
 
-Aplicación de consola en Rust (edición 2024).
+Juego de supervivencia cenital en Rust y Bevy. El prototipo 0.0.1 ofrece un perfil local, un catálogo navegable y una arena individual de práctica.
 
-Con Rust estable y Cargo instalados, ejecuta `cargo run` para ver el saludo y `cargo test` para comprobarlo.
+[Plan maestro](docs/planning/MASTER_PLAN.md) · [Estado y limitaciones](docs/planning/PROGRESS.md) · [Diseño](docs/diseno.html) · [Compilar Android](android/README.md)
+
+## Probar en Linux
+
+Usa Rust estable, un compilador C, X11 y un controlador Vulkan. Desde la raíz ejecuta `cargo run --locked`. Los datos del catálogo y el arte inicial van incluidos en el binario. SQLite crea el perfil en el directorio de datos de la aplicación bajo XDG_DATA_HOME o ~/.local/share.
+
+Elige un nombre con el teclado en pantalla y guarda el perfil. En Jugar, selecciona un superviviente y pulsa Comenzar. Usa WASD para desplazarte, mantén el ratón pulsado para disparar, R para recargar y Q/E para las habilidades. En pantalla táctil usa las dos zonas circulares y los botones inferiores.
+
+La práctica equipa un arma automáticamente según la ronda. Al perder o ganar se registran resultados. Salir descarta la sesión. El progreso de personaje permite gastar puntos en especializaciones.
+
+## Comprobar cambios
+
+- `cargo test --locked --no-default-features` prueba el dominio y SQLite sin GPU.
+- `cargo clippy --locked --no-default-features --all-targets -- -D warnings` revisa el núcleo.
+- `cargo fmt --all -- --check` verifica formato.
+- `cargo build --locked` compila el cliente de escritorio.
+- `./scripts/android-debug.sh` genera y valida la APK ARM64 después de instalar SDK y NDK.
+
+El catálogo se edita en data/ y se incorpora al compilar. Los cambios de perfil se versionan en migrations/. Las identidades de contenido deben permanecer estables al reordenar las listas.

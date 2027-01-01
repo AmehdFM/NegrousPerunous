@@ -1,0 +1,629 @@
+use bevy::{
+    asset::RenderAssetUsages,
+    image::ImageSampler,
+    prelude::*,
+    render::render_resource::{Extent3d, TextureDimension, TextureFormat},
+};
+use std::collections::HashMap;
+
+#[derive(Resource)]
+pub struct Art {
+    pub characters: Vec<Handle<Image>>,
+    pub enemies: HashMap<String, Handle<Image>>,
+    pub floor: Handle<Image>,
+}
+
+pub fn build(images: &mut Assets<Image>) -> Art {
+    Art {
+        characters: (0..6)
+            .map(|index| images.add(survivor(index).texture()))
+            .collect(),
+        enemies: ENEMIES
+            .iter()
+            .map(|&(id, palette, shape)| {
+                (id.to_owned(), images.add(enemy(palette, shape).texture()))
+            })
+            .collect(),
+        floor: images.add(factory().texture()),
+    }
+}
+
+impl Pixels {
+    fn texture(self) -> Image {
+        let mut image = Image::new(
+            Extent3d {
+                width: self.width as u32,
+                height: self.height as u32,
+                depth_or_array_layers: 1,
+            },
+            TextureDimension::D2,
+            self.data
+                .into_iter()
+                .flat_map(|rgb| {
+                    [
+                        (rgb >> 16) as u8,
+                        (rgb >> 8) as u8,
+                        rgb as u8,
+                        match rgb {
+                            0 => 0,
+                            CONTACT_SHADOW => 110,
+                            _ => 255,
+                        },
+                    ]
+                })
+                .collect(),
+            TextureFormat::Rgba8UnormSrgb,
+            RenderAssetUsages::RENDER_WORLD,
+        );
+        image.sampler = ImageSampler::nearest();
+        image
+    }
+}
+
+const CONTACT_SHADOW: u32 = 0x05070d;
+
+struct Pixels {
+    width: usize,
+    height: usize,
+    data: Vec<u32>,
+}
+
+impl Pixels {
+    fn new(width: usize, height: usize) -> Self {
+        Self {
+            width,
+            height,
+            data: vec![0; width * height],
+        }
+    }
+
+    fn rect(&mut self, x: usize, y: usize, w: usize, h: usize, color: u32) {
+        for row in y..y + h {
+            let start = row * self.width + x;
+            self.data[start..start + w].fill(color);
+        }
+    }
+
+    fn stamp(&mut self, left: usize, top: usize, pattern: &str, palette: &[u32]) {
+        for (y, line) in pattern.lines().enumerate() {
+            for (x, pixel) in line.bytes().enumerate() {
+                if pixel != b'.' {
+                    self.rect(left + x, top + y, 1, 1, palette[(pixel - b'0') as usize]);
+                }
+            }
+        }
+    }
+
+    fn outlined(mut self) -> Self {
+        let original = self.data.clone();
+        let feet = original.iter().rposition(|&v| v != 0).unwrap() / self.width;
+        self.rect(5, feet - 1, 15, 1, CONTACT_SHADOW);
+        self.rect(3, feet, 19, 2, CONTACT_SHADOW);
+        self.rect(6, feet + 2, 13, 1, CONTACT_SHADOW);
+        for (index, pixel) in original.iter().enumerate() {
+            if *pixel != 0 {
+                for adjacent in [index - self.width, index + self.width, index - 1, index + 1] {
+                    if original[adjacent] == 0 {
+                        self.data[adjacent] = 0x070b12;
+                    }
+                }
+            }
+        }
+        self
+    }
+}
+
+fn survivor(index: usize) -> Pixels {
+    let (gear, head) = [
+        (
+            [0xc8d974, 0x7c9143, 0x3e502d, 0xffcd8e, 0xad5d39],
+            "..111111.
+.11222221
+112212022
+122233000
+2333333333
+.30544404
+.03544445
+..055445.",
+        ),
+        (
+            [0xfff9d9, 0xb7cec4, 0xd13029, 0xcb8153, 0x7a4134],
+            "5555.....
+500055555
+5005000005
+.500000005
+..0055044
+..0504404
+..0054445
+...05544.",
+        ),
+        (
+            [0xffd332, 0xf18919, 0xab481a, 0xf9ba82, 0x994938],
+            "...11111
+..1121121
+.112211122
+.222222222
+11111111111
+..0554404
+..0504445
+...500500
+....0000",
+        ),
+        (
+            [0xff7445, 0xd02021, 0x652028, 0xffc483, 0xaa543c],
+            "55..55555
+.055500005
+.505555000
+2222111222
+2.0205544
+..0504404
+..0544445
+...05544.",
+        ),
+        (
+            [0x77f9cd, 0x2a9989, 0x135154, 0xbc774c, 0x7a453b],
+            "...111111
+..12222221
+.1222333222
+.122300000
+122300554
+123305505
+123300445
+233330000
+223333300",
+        ),
+        (
+            [0xf0f1df, 0xa9c7c8, 0x813ca0, 0xffbb92, 0x9d533f],
+            "1111.11111
+12221200200
+12221101010
+.22222222
+..2204444
+..2104404
+..22400003
+...3033303
+....30000",
+        ),
+    ][index];
+    let [light, mid, dark, skin, shade] = gear;
+    let palette = [
+        0x12131b, light, mid, dark, skin, shade, 0x47515a, 0x364036, 0xb9ccd2, 0x8c9a75,
+    ];
+    let mut body = Pixels::new(24, 24);
+    body.stamp(
+        3,
+        10,
+        "..333222203
+.31120222203
+322223633303
+323333063303
+33.20200360
+...30660003
+..7797037777
+..9777..7977
+..770...7606
+.0600....000
+.60000...66000
+.00000...00000",
+        &palette,
+    );
+    body.stamp(5, 2, head, &palette);
+    body.stamp(
+        6,
+        11,
+        ".111..8888666.6
+12222066666000006
+22235000000006000
+.330544506055
+..00000.66",
+        &palette,
+    );
+    match index {
+        0 => body.stamp(3, 10, ".991\n9793\n7793\n3333\n7793\n7773", &palette),
+        1 => body.stamp(2, 11, ".333.\n33133\n31113\n33133\n33333", &palette),
+        2 => body.stamp(4, 14, "09160\n91991\n90660\n..60", &palette),
+        3 => body.stamp(2, 6, ".222\n22..\n2.2.\n..32", &palette),
+        4 => body.stamp(
+            2,
+            9,
+            "...222\n..1212\n.1223.\n1223..\n223...\n33....\n3.....",
+            &palette,
+        ),
+        5 => body.stamp(
+            3,
+            11,
+            "000\n313\n212\n212\n000",
+            &[0x10121c, 0xe9ff69, 0x63d810, 0x94c495],
+        ),
+        _ => unreachable!(),
+    }
+    body.outlined()
+}
+
+fn enemy(colors: [u32; 4], shape: &str) -> Pixels {
+    let mut body = Pixels::new(24, 24);
+    let [light, mid, dark, special] = colors;
+    let palette = [
+        0x21171f, light, mid, dark, special, 0xffee81, 0x991e27, 0xff5241, 0xe9ddbb, 0x434956,
+    ];
+    let width = shape.lines().map(str::len).max().unwrap();
+    body.stamp(
+        (24 - width) / 2,
+        (24 - shape.lines().count()) / 2,
+        shape,
+        &palette,
+    );
+    body.outlined()
+}
+
+const ENEMIES: &[(&str, [u32; 4], &str)] = &[
+    (
+        "walker",
+        [0xe4dbac, 0x968971, 0x47424a, 0x96948b],
+        "......3333
+.....311112
+.....1121122
+.....5003122
+.....1221123
+.....0660224444
+.....26623344142
+..111.0334443142
+.122224444333114
+22..22334336622
+2.....344330.12
+......99933..22
+......93399..221
+.....939.393.2.2
+.....993..33
+.....33...93
+....13....99
+...333...333",
+    ),
+    (
+        "runner",
+        [0xe8b885, 0x9d5445, 0x5a3430, 0xf5b61d],
+        "....33333
+...3111122
+...1102112
+...5022112...11
+...12602244411123
+...060344444...23
+....023444342...2
+.....4444434....22
+..1122444344.....2
+.11123..4443
+23....999990
+2....9993399
+.....12...999...99
+.....23....112223
+......22....2333
+......23
+....3333",
+    ),
+    (
+        "crawler",
+        [0xe7bc8e, 0x9e5044, 0x532f36, 0x679393],
+        "....3333...144443366662
+...1121121144663339939
+...100211122443339...3
+...5021113213211222
+..22060322..222..112
+..2206603....222..2.2
+..12........2223
+.122.....22113
+112.2...11122
+2.2....2.2.2",
+    ),
+    (
+        "explosive",
+        [0xe7af77, 0xa65339, 0x66382e, 0xff9323],
+        "......22222
+.....1111122
+....11002112
+....50005122
+....120662222
+..11120602211122
+.1122112212211122
+11223114112122112
+12204444442443212
+22.45554444544322
+22.55444445554312
+22.44444554444222
+22.34445544443322
+.2..33444444332.2
+....9333333399
+....9912..9922
+....212....211
+....222....222
+..33222...33222",
+    ),
+    (
+        "spitter",
+        [0xd6c193, 0x867653, 0x524836, 0xc0fd36],
+        "........222222
+.......21112222
+..11111124441222
+.111221244544122
+.5502113445443212
+.2026623344432212
+.066023..33223222
+.04432...22323.22
+44..22...2233..22
+4..22..12223..22
+4..21..223....22
+...22...22...122
+..122...12..12.2
+.22.2...22.22
+.2......22..2
+......3323",
+    ),
+    (
+        "armored",
+        [0x99b1c4, 0x414d60, 0x22283a, 0x788466],
+        ".....111111
+....14444442
+....44444444
+...111122244
+...333333333
+....55000530
+....8886663
+.111223333222111
+.122222112222222
+.223330000332222
+.223322222233333
+.212320202023212
+.323344444443323
+.686300000003668
+.666244433442666
+...24444.34442
+...2222..22222
+...444....444
+...333....333
+.22233...22233",
+    ),
+    (
+        "stalker",
+        [0xe698be, 0x974d77, 0x552949, 0xff325e],
+        "...........11
+...........121
+.......11.21222
+......1112112121
+.....121222232212
+...112222344232221
+...1222122323322221
+.1123223.12233..3221
+1550112..21122....22
+2066023..221.23...22
+.0663...112..333...2
+..23..112..222...122
+......222...332..2.2
+.....222.2...32.2..2
+....2.22.2..233
+....2.2.....33",
+    ),
+    (
+        "colossus",
+        [0xf1c394, 0xb5745f, 0x713b3a, 0x674e49],
+        "......111111111
+....11111222111122
+..11221121112221112
+.1112122222212211112
+112221111122222211122
+111221100121122122112
+122115005122122122222
+222122066222222361122
+111233606223333262112
+1223.3323333444.22212
+122..4444444444..2112
+222..4433333344..2222
+112..4433...443..1112
+223.2222....2222.2223
+....333......333
+..23333.....23333",
+    ),
+    (
+        "executioner",
+        [0xb6c5c6, 0x7a4347, 0x542b33, 0xf3861e],
+        ".........111111
+........19999993
+........19191993
+........19191993
+........19191993
+....777632999932311
+...76666323333323199
+..762222234444443299
+..662226644444444222
+.7666233444344443122
+.62223.3444444443.22
+.19999.0009919000.22
+.99999.9944444499.33
+..99...3444646443.22
+111111.3444666443
+949499.3444..4443
+494949..99...999
+999999..99...999
+.......333...333
+.....99933..99993",
+    ),
+    (
+        "abomination",
+        [0xe7a59a, 0xb75b63, 0x732d45, 0xff341d],
+        "..2222...11....2222
+.22..12115112222..22
+.2....122422212.2..22
+.....112212111221...2
+..21111221245221222
+.2111221122442122112
+.12222311222226122221
+22.221005121111122.22
+2.2212500121245122..2
+..22220602111441221..2
+.224420602221222321
+.245421033322233322
+.1244212666222223.22
+..22321236622122...2
+..222321266222223
+.2223.32222233222
+.212..22233..3222
+.223..2233....2222
+...2222233...222222",
+    ),
+];
+
+fn factory() -> Pixels {
+    let mut floor = Pixels::new(420, 175);
+    let mut noise = 123u32;
+    let mut sample = |limit: u32| {
+        noise = noise.wrapping_mul(1664525).wrapping_add(1013904223);
+        (noise >> 8) % limit
+    };
+    for y in (0..175).step_by(25) {
+        for x in (0..420).step_by(35) {
+            let tone = sample(14) * 0x010101;
+            floor.rect(x, y, 35, 25, 0x0b171d);
+            floor.rect(x + 1, y + 1, 34, 24, 0x30424a + tone);
+            floor.rect(x + 2, y + 2, 33, 23, 0x1a292e + tone);
+            floor.rect(x + 2, y + 24, 33, 1, 0x122028 + tone);
+            for dx in [3, 31] {
+                for dy in [3, 21] {
+                    floor.rect(x + dx, y + dy, 2, 2, 0x0d1c21);
+                    floor.rect(x + dx, y + dy, 1, 1, 0x475759);
+                }
+            }
+            for _ in 0..28 {
+                let shade = 0x152426 + sample(19) * 0x010101;
+                floor.rect(
+                    x + 2 + sample(29) as usize,
+                    y + 2 + sample(22) as usize,
+                    1 + sample(4) as usize,
+                    1,
+                    shade,
+                );
+            }
+        }
+    }
+    floor.stamp(
+        200,
+        81,
+        "0111110..11111111
+1100011..00000111
+11...11......111.
+11...11.....111..
+11...11....111...
+11...11...111....
+11...11...11.....
+11...11...11.....
+1100011...11.....
+0111110...11.....",
+        &[0x27383c, 0x435251],
+    );
+    for x in [37, 350] {
+        for y in [27, 127] {
+            floor.rect(x, y, 31, 21, 0x4f5c5d);
+            floor.rect(x + 1, y + 1, 30, 20, 0x0e1418);
+            for k in (3..29).step_by(4) {
+                floor.rect(x + k, y + 2, 2, 17, 0x2f454c);
+                floor.rect(x + k, y + 2, 1, 14, 0x3b5056);
+            }
+        }
+    }
+    for (x, y) in [(80, 122), (254, 25), (322, 70)] {
+        for _ in 0..33 {
+            let offset = sample(25) as usize;
+            let shade = [0x42242a, 0x4e2026, 0x32191c, 0x351c21][sample(4) as usize];
+            floor.rect(
+                x + offset,
+                y + (offset / 2) + sample(8) as usize,
+                1 + sample(4) as usize,
+                1,
+                shade,
+            );
+        }
+    }
+    for y in [12, 158] {
+        for x in [18, 126, 234, 342] {
+            floor.rect(x - 1, y - 1, 62, 7, 0x111719);
+            for dy in 0..5 {
+                for dx in 0..60 {
+                    if (dx + dy) % 12 < 6 && sample(13) != 0 {
+                        floor.rect(x + dx, y + dy, 1, 1, 0x996a24 + sample(35) * 0x010100);
+                    }
+                }
+            }
+        }
+    }
+    for y in [0, 165] {
+        floor.rect(0, y, 420, 10, 0x0a121a);
+        for x in (0..420).step_by(20) {
+            floor.rect(x + 1, y + 1, 18, 8, 0x2d4248);
+            floor.rect(x + 2, y + 1, 16, 1, 0x4c5b59);
+            floor.rect(x + 3, y + 3, 14, 5, 0x142026);
+        }
+        for x in [78, 294] {
+            floor.rect(x, y, 48, 10, 0x060f12);
+            floor.rect(x, y + 2, 48, 6, 0x4a3020);
+            floor.rect(x + 1, y + 3, 46, 3, 0x865231);
+            floor.rect(x + 2, y + 3, 44, 1, 0xd19152);
+            for clamp in [x + 4, x + 38] {
+                floor.rect(clamp, y + 1, 6, 8, 0x172024);
+                floor.rect(clamp + 1, y + 2, 4, 5, 0x495961);
+                floor.rect(clamp + 1, y + 2, 4, 1, 0x879390);
+            }
+        }
+    }
+    for (x, tint) in [(0, 0x16878a), (408, 0xa03729)] {
+        floor.rect(x, 0, 12, 175, 0x0a1218);
+        floor.rect(x + 2, 0, 8, 175, 0x172933);
+        floor.rect(x + 3, 0, 6, 175, tint);
+        floor.rect(x + 4, 0, 2, 175, 0x80908c);
+        for y in (5..175).step_by(35) {
+            floor.rect(x, y, 12, 7, 0x09131b);
+            floor.rect(x + 1, y + 1, 10, 4, 0x394951);
+            floor.rect(x + 2, y + 1, 6, 2, 0x687477);
+        }
+    }
+    for (x, y, cold) in [
+        (19, 87, true),
+        (400, 87, false),
+        (106, 166, true),
+        (314, 7, false),
+    ] {
+        let (lamp, edge) = if cold {
+            (0xbfffff, 0x04acaa)
+        } else {
+            (0xffdcc3, 0xeb262a)
+        };
+        floor.rect(x - 8, y - 5, 17, 11, 0x081215);
+        floor.rect(x - 7, y - 4, 15, 8, 0x444143);
+        floor.rect(x - 6, y - 3, 13, 6, edge);
+        floor.rect(x - 5, y - 2, 11, 3, lamp);
+        for py in 0..175usize {
+            for px in 0..420usize {
+                let d = px.abs_diff(x).pow(2) + py.abs_diff(y).pow(2);
+                if d > 6400 {
+                    continue;
+                }
+                let reflection = if py > y + 6 && px.abs_diff(x) < 14 && sample(4) == 0 {
+                    21000 / (350 + d)
+                } else {
+                    0
+                };
+                let glow = (21_000 / (180 + d) + sample(4) as usize + reflection) as u32;
+                let rgb = &mut floor.data[py * 420 + px];
+                let [_, r, g, b] = rgb.to_be_bytes();
+                let add = if cold {
+                    [0, glow, glow]
+                } else {
+                    [glow, glow / 12, 0]
+                };
+                *rgb = u32::from_be_bytes([
+                    0,
+                    r.saturating_add(add[0] as u8),
+                    g.saturating_add(add[1] as u8),
+                    b.saturating_add(add[2] as u8),
+                ]);
+            }
+        }
+    }
+    floor
+}

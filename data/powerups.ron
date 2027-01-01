@@ -1,0 +1,12 @@
+[
+    (effect: (id: "extermination", name: "Exterminio", description: "Un golpe mata a cualquier enemigo normal"), duration_s: 20),
+    (effect: (id: "double_cash", name: "Dinero doble", description: "Duplica recompensas monetarias"), duration_s: 30),
+    (effect: (id: "max_ammo", name: "Munición máxima", description: "Rellena todas las reservas"), duration_s: 0),
+    (effect: (id: "overload", name: "Sobrecarga", description: "Munición infinita sin recargar"), duration_s: 15),
+    (effect: (id: "invulnerability", name: "Invulnerabilidad", description: "Inmunidad al daño"), duration_s: 10),
+    (effect: (id: "purge", name: "Purga", description: "Elimina enemigos normales presentes"), duration_s: 0),
+    (effect: (id: "reconstruction", name: "Reconstrucción", description: "Repara todas las barricadas"), duration_s: 0),
+    (effect: (id: "freeze", name: "Congelación", description: "Reduce la velocidad enemiga un 75 %"), duration_s: 20),
+    (effect: (id: "heal", name: "Recuperación", description: "Restaura la salud del equipo"), duration_s: 0),
+    (effect: (id: "clearance", name: "Liquidación", description: "Cada tirada de ruleta cuesta $10"), duration_s: 30),
+]

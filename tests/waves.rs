@@ -1,0 +1,32 @@
+use negrous_perunous::game::{
+    catalog::GameCatalog,
+    models::Difficulty,
+    waves::{ACTIVE_LIMIT, WaveScheduler},
+};
+
+#[test]
+fn late_hordes_scale_and_refill_in_batches_without_backlog() {
+    let catalog = GameCatalog::load().unwrap();
+    let wave = |number| WaveScheduler::new(number, &catalog, Difficulty::default(), 1).unwrap();
+    let first = wave(1).advance(0, 0).remove(0);
+    let mut late = wave(9);
+    assert!(late.advance(60_000, ACTIVE_LIMIT).is_empty());
+    let group = late.advance(0, ACTIVE_LIMIT - 2);
+    assert_eq!(group.len(), 2);
+    assert_eq!(group[0].id, first.id);
+    assert!(group[0].health > first.health && group[0].damage > first.damage);
+    assert!(late.advance(1, 0).is_empty());
+    let mut total = group.len();
+    for _ in 0..120 {
+        let batch = late.advance(60_000, 0);
+        assert!(batch.len() <= 4);
+        total += batch.len();
+    }
+    assert_eq!(total, 120);
+    assert!(!late.complete(1, false));
+    assert!(late.complete(0, false));
+    let mut last = wave(10);
+    assert!(last.advance(0, 0)[0].boss);
+    assert!(!last.complete(0, false));
+    assert!(last.complete(3, true));
+}

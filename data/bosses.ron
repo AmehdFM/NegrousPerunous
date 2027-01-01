@@ -1,0 +1,4 @@
+[
+    (id:"executioner", name:"El Verdugo", health:5000, phases:2, behavior:"Embiste, golpea en área y entra en furia al 40 % de vida"),
+    (id:"abomination", name:"La Abominación", health:12000, phases:3, behavior:"Invoca infectados, contamina zonas y expone puntos débiles"),
+]

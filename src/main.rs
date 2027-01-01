@@ -1,3 +1,3 @@
 fn main() {
-    println!("¡Hola desde NegrousPerunous!");
+    negrous_perunous::app::run();
 }

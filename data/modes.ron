@@ -1,0 +1,3 @@
+[
+    (id:"survival", name:"Supervivencia", map_ids:["industrial_07"], waves:10, max_players:4),
+]

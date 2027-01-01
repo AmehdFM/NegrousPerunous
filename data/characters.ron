@@ -1,0 +1,8 @@
+[
+    (id: "soldier", name: "Soldado", health: 100, abilities: ("steady_aim", "instant_reload", "infinite_ammo")),
+    (id: "medic", name: "Médico", health: 100, abilities: ("recovery", "area_heal", "mass_revive")),
+    (id: "engineer", name: "Ingeniero", health: 110, abilities: ("cheap_repairs", "auto_turret", "combat_drone")),
+    (id: "berserker", name: "Berserker", health: 130, abilities: ("melee_leech", "dash", "fury")),
+    (id: "hunter", name: "Cazador", health: 90, abilities: ("critical_damage", "mark_targets", "piercing_shots")),
+    (id: "scientist", name: "Científico", health: 95, abilities: ("resistance", "chemical_grenade", "infection_cloud")),
+]
