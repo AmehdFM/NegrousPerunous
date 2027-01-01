@@ -1,0 +1,110 @@
+use super::{Canvas, GOLD, MINT, WHITE};
+use crate::game::construction::Defenses;
+
+const INK: u32 = 0x070f16;
+const STEEL: u32 = 0x364653;
+const EDGE: u32 = 0x819a9c;
+const ALERT: u32 = 0xf24a37;
+
+pub fn draw(c: &mut Canvas, defenses: &Defenses) {
+    let previous_depth = c.depth;
+    c.depth = -1.5;
+    let powered = defenses.powered();
+    for structure in &defenses.structures {
+        let [x, y] = structure.position;
+        let mut block = |dx: f32, dy: f32, width, height, tint| {
+            c.rect(480. + x + dx, 270. - y + dy, width, height, tint);
+        };
+        let radius = structure.radius();
+        let size = 2. * radius;
+        block(0., radius - 3., size + 4., 6., INK);
+        match structure.id.as_str() {
+            "generator" => {
+                block(-10., -13., 6., 12., STEEL);
+                block(0., 0., 40., 28., INK);
+                block(
+                    0.,
+                    -2.,
+                    36.,
+                    20.,
+                    if structure.health == 0 {
+                        STEEL
+                    } else {
+                        0x636d37
+                    },
+                );
+                block(0., -11., 36., 2., 0xb0af63);
+                for dy in [-6., -2., 2.] {
+                    block(-8., dy, 14., 2., INK);
+                }
+                block(9., -2., 12., 10., INK);
+                block(9., -3., 8., 4., if powered { MINT } else { ALERT });
+                block(0., 9., 40., 3., GOLD);
+                for dx in [-18., 18.] {
+                    block(dx, 12., 3., 8., GOLD);
+                }
+            }
+            "barricade" => {
+                block(0., 0., 28., 22., INK);
+                for dy in [-8., -1., 6.] {
+                    block(0., dy, 30., 5., 0x91512f);
+                    block(0., dy - 2., 30., 2., 0xe4a461);
+                }
+                for dx in [-10., 10.] {
+                    block(dx, 0., 4., 26., STEEL);
+                    block(dx, -8., 2., 2., WHITE);
+                }
+            }
+            "turret" => {
+                block(0., 5., 16., 12., STEEL);
+                block(0., -5., 22., 16., INK);
+                block(0., -6., 18., 10., 0x697249);
+                block(0., -10., 18., 2., EDGE);
+                block(-5., -5., 4., 4., if powered { ALERT } else { INK });
+                block(11., -4., 16., 6., INK);
+                block(11., -5., 12., 2., EDGE);
+                for dx in [-9., 9.] {
+                    block(dx, 9., 5., 6., GOLD);
+                }
+            }
+            "electric_trap" => {
+                block(0., 6., 28., 10., STEEL);
+                block(0., 5., 16., 2., GOLD);
+                for dx in [-11., 11.] {
+                    block(dx, -2., 6., 18., INK);
+                    block(dx, -9., 6., 3., EDGE);
+                    block(dx, -3., 6., 3., if powered { MINT } else { STEEL });
+                }
+                if powered {
+                    for (dx, dy) in [(-7., -9.), (-3., -7.), (1., -5.), (5., -7.), (9., -9.)] {
+                        block(dx, dy, 5., 3., 0x7ff5ff);
+                    }
+                }
+            }
+            "spotlight" => {
+                block(0., 4., 4., 14., EDGE);
+                block(0., 9., 18., 3., GOLD);
+                block(0., -5., 22., 16., INK);
+                block(0., -5., 18., 12., if powered { GOLD } else { STEEL });
+                for dx in [-4., 4.] {
+                    block(dx, -5., 5., 8., if powered { WHITE } else { EDGE });
+                }
+            }
+            _ => block(0., 0., size, size, STEEL),
+        }
+        if structure.health < structure.max_health {
+            let remaining = size * structure.health as f32 / structure.max_health as f32;
+            block(0., -radius - 5., size + 2., 4., INK);
+            if structure.health > 0 {
+                block(
+                    (remaining - size) / 2.,
+                    -radius - 5.,
+                    remaining,
+                    2.,
+                    if remaining < radius { ALERT } else { MINT },
+                );
+            }
+        }
+    }
+    c.depth = previous_depth;
+}

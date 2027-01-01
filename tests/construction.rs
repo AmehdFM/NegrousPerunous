@@ -1,0 +1,49 @@
+use negrous_perunous::game::{
+    arena::Arena, catalog::GameCatalog, construction::Defenses, session::PlayerCommand,
+};
+
+#[test]
+fn construction_checks_footprints_and_power_before_spending_or_firing() {
+    let catalog = GameCatalog::load().unwrap();
+    let turret = catalog
+        .constructions
+        .iter()
+        .find(|kind| kind.id == "turret")
+        .unwrap();
+    let mut defenses = Defenses::default();
+    let player = [0., 0.];
+    let initial = defenses.scrap;
+    for position in [
+        [0., 90.],
+        [399., 75.],
+        [420., 160.],
+        [0., 0.],
+        [f32::NAN, 0.],
+    ] {
+        assert!(defenses.place(turret, position, player).is_err());
+    }
+    assert_eq!(defenses.scrap, initial);
+    defenses.place(turret, [75., 0.], player).unwrap();
+    assert!(defenses.place(turret, [76., 0.], player).is_err());
+    assert!(defenses.place(turret, [175., 0.], player).is_err());
+    assert_eq!(defenses.scrap, initial - turret.scrap_cost);
+    let mut arena = Arena::new(&catalog, 0);
+    arena.tick(&catalog, PlayerCommand::default());
+    let enemy = &mut arena.enemies[0];
+    let health = enemy.health;
+    enemy.position = [75., 0.];
+    defenses.structures[0].health = 0;
+    defenses.tick(std::slice::from_mut(enemy));
+    assert_eq!(enemy.health, health);
+    assert_ne!(enemy.position, [75., 0.]);
+    assert!(!defenses.powered());
+    defenses.repair_generator().unwrap();
+    assert!(defenses.powered());
+    assert!(defenses.repair_generator().is_err());
+    for _ in 0..6 {
+        defenses.tick(std::slice::from_mut(enemy));
+    }
+    assert!(enemy.health < health);
+    defenses.repair_all();
+    assert!(defenses.structures.iter().all(|s| s.health == s.max_health));
+}

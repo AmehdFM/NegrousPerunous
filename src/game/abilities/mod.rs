@@ -138,6 +138,9 @@ impl AbilityKit {
         self.regen_ms %= 1000;
         seconds * (1 + self.passive_rank)
     }
+    pub fn advance_cooldown(&mut self, bonus: u32) {
+        self.cooldown_ms = self.cooldown_ms.saturating_sub(bonus);
+    }
     pub fn cooldown_ms(&self) -> u32 {
         self.cooldown_ms
     }

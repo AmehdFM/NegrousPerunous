@@ -17,6 +17,14 @@ impl Menu {
     ) {
         let arena = self.arena.as_mut().unwrap();
         let catalog = self.catalog.as_ref().unwrap();
+        if keys.just_pressed(KeyCode::Escape) {
+            self.page = Page::Pause;
+            self.dirty = true;
+            return;
+        }
+        if keys.just_pressed(KeyCode::Tab) {
+            arena.switch_weapon(catalog);
+        }
         let axis = |a, b| (keys.pressed(a) as i8 - keys.pressed(b) as i8) as f32;
         let mut movement = Vec2::new(
             axis(KeyCode::KeyD, KeyCode::KeyA),
@@ -31,6 +39,9 @@ impl Menu {
         }
         let mut reload = keys.pressed(KeyCode::KeyR);
         for point in fingers {
+            if point.y < 85. {
+                continue;
+            }
             if point.y > 460.
                 && (210.0..750.0).contains(&point.x)
                 && !(375.0..585.0).contains(&point.x)
@@ -78,6 +89,15 @@ impl Menu {
             self.elapsed -= step;
             self.dirty = true;
         }
+        if arena.remaining_break_ticks > 0 {
+            self.page = if arena.choices.is_empty() {
+                Page::Camp
+            } else {
+                Page::Mutation
+            };
+            self.message.clear();
+            self.dirty = true;
+        }
         if let Some(victory) = arena.outcome {
             let result = MatchResult {
                 id: format!("{:032x}", rand::random::<u128>()),
@@ -94,6 +114,16 @@ impl Menu {
 }
 pub(super) fn render(c: &mut Canvas, art: &art::Art, a: &Arena, character: usize, reduced: bool) {
     c.image(480., 270., 840., 350., art.floor.clone(), -3.);
+    defenses::draw(c, &a.defenses);
+    for drop in &a.loot.drops {
+        let q = screen(drop.position);
+        c.rect(q.x, q.y, 16., 16., 0x4f235f);
+        c.rect(q.x, q.y, 11., 4., GOLD);
+        c.rect(q.x, q.y, 4., 11., GOLD);
+    }
+    if !a.loot.notice.is_empty() {
+        c.text(480., 124., &a.loot.notice, 20., GOLD);
+    }
     let p = screen(a.player);
     for acid in &a.acid {
         let center = screen(acid.position);
@@ -151,18 +181,24 @@ pub(super) fn render(c: &mut Canvas, art: &art::Art, a: &Arena, character: usize
     c.text(
         150.,
         41.,
-        format!("SALUD   {} / {}", a.health, a.max_health),
+        format!("PV {} / {}   +{}", a.health, a.max_health, a.armor),
         20.,
         WHITE,
     );
     c.text(
-        460.,
+        430.,
         41.,
-        format!("OLEADA   {:02}    ·    {} BAJAS", a.wave, a.kills),
-        22.,
+        format!("OLEADA {:02}   ·   {} BAJAS", a.wave, a.kills),
+        19.,
         GOLD,
     );
-    c.text(704., 41., format!("$ {}", a.cash), 19., MINT);
+    c.text(
+        480.,
+        74.,
+        format!("$ {}    ·    {} chatarra", a.cash, a.defenses.scrap),
+        15.,
+        MINT,
+    );
     if a.remaining_break_ticks > 0 {
         c.text(
             480.,
@@ -182,15 +218,25 @@ pub(super) fn render(c: &mut Canvas, art: &art::Art, a: &Arena, character: usize
         }
         c.text(pos.x, 492., name, 17., MUTED);
     }
+    let current = &a.loadout[a.slot];
+    let label = if a.magazine == 0
+        && current.reserve == 0
+        && !["bat", "knife", "axe", "machete", "chainsaw"].contains(&a.weapon.as_str())
+    {
+        "CUCHILLO".to_string()
+    } else {
+        format!(
+            "{}  {}/{}",
+            a.weapon.to_uppercase().replace('_', " "),
+            a.magazine,
+            current.reserve
+        )
+    };
     c.text(
         480.,
         473.,
-        format!(
-            "{}    /    {}",
-            a.weapon.to_uppercase().replace('_', " "),
-            a.magazine
-        ),
-        21.,
+        &label,
+        17f32.min(390. / label.chars().count() as f32),
         WHITE,
     );
     c.text(

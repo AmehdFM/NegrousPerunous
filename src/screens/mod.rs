@@ -19,6 +19,11 @@ enum Page {
     History(usize),
     Select,
     Skills(usize),
+    Camp,
+    Shop(usize, usize),
+    Place(usize),
+    Mutation,
+    Pause,
     Playing,
     Results,
 }
@@ -30,6 +35,12 @@ enum Action {
     Save,
     Setting(u8),
     Start(usize),
+    Navigate(Page),
+    Choose(usize),
+    Trade(usize, usize),
+    Repair,
+    Switch,
+    Resume,
     Retry,
     Skill(bool),
     Unlock(usize, usize),
@@ -45,6 +56,7 @@ pub struct Menu {
     page: Page,
     next: Page,
     error: String,
+    message: String,
     buttons: Vec<(Rect, Action)>,
     previous_size: Vec2,
     arena: Option<Arena>,
@@ -65,6 +77,7 @@ impl Menu {
             page: Page::Loading,
             next: Page::Home,
             error: String::new(),
+            message: String::new(),
             buttons: vec![],
             previous_size: Vec2::ZERO,
             arena: None,
@@ -119,6 +132,47 @@ impl Menu {
     fn act(&mut self, action: Action) {
         self.dirty = true;
         match action {
+            Action::Navigate(page) => {
+                self.message.clear();
+                self.page = page;
+            }
+            Action::Switch => self
+                .arena
+                .as_mut()
+                .unwrap()
+                .switch_weapon(self.catalog.as_ref().unwrap()),
+            Action::Repair => {
+                self.message = self
+                    .arena
+                    .as_mut()
+                    .unwrap()
+                    .defenses
+                    .repair_generator()
+                    .map(|_| "Generador reparado".into())
+                    .unwrap_or_else(|e| e)
+            }
+            Action::Choose(index) => {
+                self.arena
+                    .as_mut()
+                    .unwrap()
+                    .select_mutation(self.catalog.as_ref().unwrap(), index);
+                self.page = Page::Camp;
+                self.message = "Mutación adquirida".into();
+            }
+            Action::Trade(category, index) => {
+                self.message = self
+                    .arena
+                    .as_mut()
+                    .unwrap()
+                    .trade(self.catalog.as_ref().unwrap(), category, index)
+                    .unwrap_or_else(|e| e.to_string());
+            }
+            Action::Resume => {
+                self.arena.as_mut().unwrap().resume();
+                self.page = Page::Playing;
+                self.elapsed = 0.;
+                self.message.clear();
+            }
             Action::Go(page) => {
                 self.page = page;
                 if let Some(profile) = &self.profile {
@@ -178,8 +232,11 @@ impl Menu {
                     )
                     .unwrap();
                 }
+                arena.cash = 1500;
+                arena.prepare();
                 self.arena = Some(arena);
-                self.page = Page::Playing;
+                self.message.clear();
+                self.page = Page::Camp;
             }
         }
     }
@@ -225,7 +282,23 @@ pub fn update(
                 None
             }
         });
-    if let Some(point) = click.map(logical)
+    if let Page::Place(index) = menu.page
+        && let Some(point) = click.map(logical)
+        && (95.0..445.0).contains(&point.y)
+    {
+        let model = menu.catalog.as_ref().unwrap().constructions[index].clone();
+        let a = menu.arena.as_mut().unwrap();
+        let result = a
+            .defenses
+            .place(&model, [point.x - 480., 270. - point.y], a.player);
+        if result.is_ok() {
+            menu.page = Page::Camp;
+        }
+        menu.message = result
+            .map(|_| format!("{} instalada", model.name))
+            .unwrap_or_else(|e| e);
+        menu.dirty = true;
+    } else if let Some(point) = click.map(logical)
         && let Some((_, action)) = menu
             .buttons
             .iter()

@@ -290,6 +290,202 @@ impl Menu {
                 ui.back(Select);
                 ui.button(717., 484., 346., "COMENZAR", Start(i));
             }
+            Camp => {
+                let a = self.arena.as_ref().unwrap();
+                let data = self.catalog.as_ref().unwrap();
+                let weapon = data.weapons.iter().find(|w| w.id == a.weapon).unwrap();
+                ui.canvas.banner(
+                    &format!("PREPARACIÓN    /    OLEADA {:02}", a.wave),
+                    &format!(
+                        "$ {}    ·    {} chatarra    ·    {}    ·    Red {}",
+                        a.cash,
+                        a.defenses.scrap,
+                        weapon.name,
+                        if a.defenses.powered() {
+                            "activa"
+                        } else {
+                            "apagada"
+                        }
+                    ),
+                );
+                for (i, (label, action)) in [
+                    ("ARMERÍA", Navigate(Shop(0, 0))),
+                    ("MEJORAS", Navigate(Shop(1, 0))),
+                    (
+                        if a.loot.active("clearance") {
+                            "RULETA   $10"
+                        } else {
+                            "RULETA   $950"
+                        },
+                        Trade(2, 0),
+                    ),
+                    ("CAMBIAR ARMA", Switch),
+                ]
+                .into_iter()
+                .enumerate()
+                {
+                    ui.button(234., 155. + 69. * i as f32, 360., label, action);
+                }
+                for (i, kind) in data.constructions.iter().enumerate() {
+                    ui.button(
+                        699.,
+                        155. + 69. * i as f32,
+                        404.,
+                        &format!("{}   ·   {} chatarra", kind.name, kind.scrap_cost),
+                        Navigate(Place(i)),
+                    );
+                }
+                ui.canvas.text(
+                    480.,
+                    423.,
+                    if self.message.is_empty() {
+                        "Al llenar los espacios, las compras sustituyen el arma activa."
+                    } else {
+                        &self.message
+                    },
+                    17.,
+                    GOLD,
+                );
+                ui.button(120., 488., 165., "SALIR", Navigate(Pause));
+                ui.button(406., 488., 356., "Reparar generador · 10", Repair);
+                ui.button(757., 488., 286., "INICIAR OLEADA", Resume);
+            }
+            Shop(category, page) => {
+                let a = self.arena.as_ref().unwrap();
+                let data = self.catalog.as_ref().unwrap();
+                ui.canvas.banner(
+                    &format!(
+                        "{}   /   $ {}",
+                        if category == 0 { "ARMERÍA" } else { "MEJORAS" },
+                        a.cash
+                    ),
+                    if self.message.is_empty() {
+                        "Toca una opción para comprarla"
+                    } else {
+                        &self.message
+                    },
+                );
+                let offers: Vec<_> = if category == 0 {
+                    data.weapons
+                        .iter()
+                        .enumerate()
+                        .filter_map(|(i, w)| {
+                            if let Price::Cash(price) = w.price {
+                                Some((
+                                    i,
+                                    format!("{}   ·   ${}", w.name, price),
+                                    format!(
+                                        "Daño {} × {}   /   {} RPM",
+                                        w.damage, w.pellets, w.rpm
+                                    ),
+                                ))
+                            } else {
+                                None
+                            }
+                        })
+                        .collect()
+                } else {
+                    data.upgrades
+                        .iter()
+                        .enumerate()
+                        .map(|(i, u)| {
+                            (
+                                i,
+                                format!("{}   ·   ${}", u.effect.name, u.price),
+                                u.effect.description.clone(),
+                            )
+                        })
+                        .collect()
+                };
+                for (j, (index, name, details)) in offers.iter().skip(page * 6).take(6).enumerate()
+                {
+                    let x = 250. + 460. * (j % 2) as f32;
+                    let y = 151. + 108. * (j / 2) as f32;
+                    ui.button(x, y, 420., name, Trade(category, *index));
+                    ui.canvas.text(
+                        x,
+                        y + 43.,
+                        details,
+                        15f32.min(665. / details.chars().count() as f32),
+                        MUTED,
+                    );
+                }
+                ui.button(157., 488., 230., "< CAMPAMENTO", Navigate(Camp));
+                if page > 0 {
+                    ui.button(
+                        440.,
+                        488.,
+                        184.,
+                        "ANTERIOR",
+                        Navigate(Shop(category, page - 1)),
+                    );
+                }
+                if offers.len() > (page + 1) * 6 {
+                    ui.button(
+                        761.,
+                        488.,
+                        230.,
+                        "SIGUIENTE",
+                        Navigate(Shop(category, page + 1)),
+                    );
+                }
+            }
+            Place(index) => {
+                let a = self.arena.as_ref().unwrap();
+                let kind = &self.catalog.as_ref().unwrap().constructions[index];
+                ui.canvas.text(
+                    480.,
+                    46.,
+                    format!("{}    /    Toca el suelo para construir", kind.name),
+                    23.,
+                    GOLD,
+                );
+                ui.canvas
+                    .image(480., 270., 840., 350., art.floor.clone(), -3.);
+                defenses::draw(ui.canvas, &a.defenses);
+                ui.canvas.image(
+                    480. + a.player[0],
+                    270. - a.player[1],
+                    42.,
+                    42.,
+                    art.characters[self.character].clone(),
+                    1.,
+                );
+                ui.button(142., 490., 210., "CANCELAR", Navigate(Camp));
+                ui.canvas.text(595., 490., &self.message, 16., WHITE);
+            }
+            Mutation => {
+                let a = self.arena.as_ref().unwrap();
+                ui.canvas.banner(
+                    "ELIGE UNA MUTACIÓN",
+                    "Una mejora gratuita para el resto de la partida",
+                );
+                for (i, id) in a.choices.iter().enumerate() {
+                    let m = self
+                        .catalog
+                        .as_ref()
+                        .unwrap()
+                        .mutations
+                        .iter()
+                        .find(|m| m.effect.id == *id)
+                        .unwrap();
+                    let y = 164. + 124. * i as f32;
+                    ui.button(480., y, 690., &m.effect.name, Choose(i));
+                    ui.canvas
+                        .text(480., y + 48., &m.effect.description, 17., GOLD);
+                }
+            }
+            Pause => {
+                ui.canvas
+                    .banner("PAUSA", "Si abandonas se perderá la partida actual");
+                let back = if self.arena.as_ref().unwrap().remaining_break_ticks > 0 {
+                    Camp
+                } else {
+                    Playing
+                };
+                ui.button(480., 215., 380., "CONTINUAR", Navigate(back));
+                ui.button(480., 320., 380., "ABANDONAR PARTIDA", Go(Home));
+            }
             Playing => {
                 super::gameplay::render(
                     ui.canvas,
@@ -313,7 +509,8 @@ impl Menu {
                     &format!("E · {} %", kit.charge()),
                     Skill(true),
                 );
-                ui.button(874., 39., 144., "SALIR", Go(Home));
+                ui.button(704., 39., 144., "CAMBIAR", Switch);
+                ui.button(874., 39., 144., "PAUSA", Navigate(Pause));
             }
             Results => {
                 if let Some(m) = self.history.first() {
