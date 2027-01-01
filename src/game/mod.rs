@@ -8,3 +8,4 @@ pub mod mutations;
 pub mod progression;
 pub mod session;
 pub mod waves;
+pub mod world;

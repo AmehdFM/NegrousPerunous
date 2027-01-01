@@ -6,6 +6,7 @@ use super::{
     models::{Difficulty, WeaponDefinition},
     session::{PlayerCommand, TICKS_PER_SECOND},
     waves::{Spawn, WaveScheduler},
+    world,
 };
 
 const PLAYER_RADIUS: f32 = 10.0;
@@ -112,7 +113,9 @@ impl Acid {
             return 0;
         }
         self.radius = 24.0;
-        if length(displacement(self.position, player)) <= self.radius + PLAYER_RADIUS {
+        if length(displacement(self.position, player)) <= self.radius + PLAYER_RADIUS
+            && world::clear(self.position, player)
+        {
             if self.life_ticks == 3 * TICKS_PER_SECOND {
                 self.damage
             } else {
@@ -153,8 +156,10 @@ pub struct Arena {
     pub abilities: AbilityKit,
     turret: [f32; 2],
     capacity: u16,
-    total_shots: u32,
+    pub total_shots: u32,
+    pub casualties: Vec<[f32; 2]>,
     scheduler: WaveScheduler,
+    navigation: world::FlowField,
     tick_number: u32,
     fire_ticks: u32,
     invulnerability_ticks: u32,
@@ -215,6 +220,8 @@ impl Arena {
             turret: [0.0, 0.0],
             capacity: gun.magazine,
             total_shots: 0,
+            casualties: Vec::new(),
+            navigation: Default::default(),
             scheduler: WaveScheduler::new(1, catalog, Difficulty::default(), 1)
                 .expect("validated opening wave"),
             tick_number: 0,
@@ -254,14 +261,25 @@ impl Arena {
                 self.invulnerability_ticks = 2 * TICKS_PER_SECOND;
             }
             SkillAction::Dash => {
-                move_along(&mut self.player, self.aim, 125.0);
-                limit_position(&mut self.player, PLAYER_RADIUS);
+                for _ in 0..25 {
+                    move_along(&mut self.player, self.aim, 5.);
+                    limit_position(&mut self.player, PLAYER_RADIUS);
+                    self.defenses.resolve_player(&mut self.player);
+                    world::resolve(&mut self.player, PLAYER_RADIUS);
+                }
                 self.invulnerability_ticks = TICKS_PER_SECOND / 2;
                 self.area_damage(self.player, 65.0, 120);
             }
             SkillAction::ChemicalGrenade => {
                 let mut center = self.player;
-                move_along(&mut center, self.aim, 130.);
+                for _ in 0..26 {
+                    let mut next = center;
+                    move_along(&mut next, self.aim, 5.);
+                    if !world::clear(center, next) {
+                        break;
+                    }
+                    center = next;
+                }
                 limit_position(&mut center, 0.);
                 self.area_damage(center, 125., 240);
             }
@@ -276,7 +294,9 @@ impl Arena {
 
     fn area_damage(&mut self, origin: [f32; 2], radius: f32, damage: u32) {
         for enemy in &mut self.enemies {
-            if length(displacement(origin, enemy.position)) <= radius {
+            if length(displacement(origin, enemy.position)) <= radius
+                && world::clear(origin, enemy.position)
+            {
                 enemy.health = enemy.health.saturating_sub(damage);
             }
         }
@@ -298,14 +318,14 @@ impl Arena {
             (SkillAction::CombatDrone, self.player),
         ] {
             if self.abilities.running(ability)
-                && let Some(enemy) =
-                    self.enemies
-                        .iter_mut()
-                        .filter(|e| e.health > 0)
-                        .min_by(|a, b| {
-                            length(displacement(origin, a.position))
-                                .total_cmp(&length(displacement(origin, b.position)))
-                        })
+                && let Some(enemy) = self
+                    .enemies
+                    .iter_mut()
+                    .filter(|e| e.health > 0 && world::clear(origin, e.position))
+                    .min_by(|a, b| {
+                        length(displacement(origin, a.position))
+                            .total_cmp(&length(displacement(origin, b.position)))
+                    })
                 && length(displacement(origin, enemy.position)) <= 300.0
             {
                 enemy.health = enemy.health.saturating_sub(65);
@@ -331,6 +351,7 @@ impl Arena {
         } else {
             self.weapon_stats(catalog)
         };
+        self.casualties.clear();
         self.tick_number = self.tick_number.wrapping_add(1);
         self.invulnerability_ticks = self.invulnerability_ticks.saturating_sub(1);
         self.flash_ticks = self.flash_ticks.saturating_sub(1);
@@ -346,6 +367,7 @@ impl Arena {
             limit_position(&mut self.player, PLAYER_RADIUS);
         }
         self.defenses.resolve_player(&mut self.player);
+        world::resolve(&mut self.player, PLAYER_RADIUS);
         let direction = length(input.aim);
         if direction.is_finite() && direction > 0.001 {
             self.aim = input.aim.map(|v| v / direction);
@@ -479,8 +501,9 @@ impl Arena {
                     (e.health > 0
                         && forward > 0.
                         && forward <= gun.range
-                        && offset <= e.radius() + 3.)
-                        .then_some((forward, e))
+                        && offset <= e.radius() + 3.
+                        && world::clear(self.player, e.position))
+                    .then_some((forward, e))
                 })
                 .collect();
             hits.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
@@ -523,6 +546,7 @@ impl Arena {
                 return true;
             }
             self.loot.roll(e.position, catalog.powerups.len());
+            self.casualties.push(e.position);
             self.kills += 1;
             self.abilities.add_charge(if e.boss { 30 } else { 5 });
             self.defenses.scrap += self.perks.scrap(if e.boss { 15 } else { 1 });
@@ -585,11 +609,14 @@ impl Arena {
     }
 
     fn move_enemies(&mut self) {
+        self.navigation.refresh(self.player);
         for enemy in &mut self.enemies {
             let delta = displacement(enemy.position, self.player);
             let distance = length(delta);
             let contact = PLAYER_RADIUS + enemy.radius();
-            if matches!(enemy.id.as_str(), "spitter" | "abomination") {
+            if matches!(enemy.id.as_str(), "spitter" | "abomination")
+                && world::clear(enemy.position, self.player)
+            {
                 enemy.spit_delay = enemy.spit_delay.saturating_sub(1);
                 if enemy.spit_delay == 0 && distance < 330.0 {
                     self.acid
@@ -609,7 +636,15 @@ impl Arena {
                     }
                     / TICKS_PER_SECOND as f32)
                     .min(distance - contact);
-                move_along(&mut enemy.position, delta, step / distance);
+                let waypoint =
+                    self.navigation
+                        .waypoint(enemy.position, self.player, enemy.radius());
+                let towards = displacement(enemy.position, waypoint);
+                move_along(
+                    &mut enemy.position,
+                    towards,
+                    step / length(towards).max(step),
+                );
             } else if self.invulnerability_ticks == 0 {
                 let damage = if self.abilities.running(SkillAction::Fury) {
                     enemy.damage.div_ceil(2)
@@ -669,5 +704,6 @@ fn separate_horde(enemies: &mut [Enemy], player: [f32; 2]) {
             move_along(&mut a.position, axis, PLAYER_RADIUS + radius - distance);
         }
         limit_position(&mut a.position, radius);
+        world::resolve(&mut a.position, radius);
     }
 }

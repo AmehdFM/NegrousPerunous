@@ -11,6 +11,8 @@ pub struct Art {
     pub characters: Vec<Handle<Image>>,
     pub enemies: HashMap<String, Handle<Image>>,
     pub floor: Handle<Image>,
+    pub glow: Handle<Image>,
+    pub beam: Handle<Image>,
 }
 
 pub fn build(images: &mut Assets<Image>) -> Art {
@@ -25,7 +27,38 @@ pub fn build(images: &mut Assets<Image>) -> Art {
             })
             .collect(),
         floor: images.add(factory().texture()),
+        glow: images.add(light_mask(|x, y| {
+            let distance = (2. * x - 1.).hypot(y);
+            (1. - distance).max(0.).powi(2)
+        })),
+        beam: images.add(light_mask(|x, y| {
+            let spread = (1. - y.abs() / (0.025 + 0.975 * x)).max(0.);
+            spread * (1. - x * x)
+        })),
     }
+}
+
+fn light_mask(alpha: impl Fn(f32, f32) -> f32) -> Image {
+    let mut data = Vec::with_capacity(64 * 64 * 4);
+    for y in 0..64 {
+        for x in 0..64 {
+            let intensity = alpha((x as f32 + 0.5) / 64., (y as f32 - 31.5) / 32.);
+            data.extend_from_slice(&[255, 255, 255, (intensity * 255.) as u8]);
+        }
+    }
+    let mut mask = Image::new(
+        Extent3d {
+            width: 64,
+            height: 64,
+            depth_or_array_layers: 1,
+        },
+        TextureDimension::D2,
+        data,
+        TextureFormat::Rgba8UnormSrgb,
+        RenderAssetUsages::RENDER_WORLD,
+    );
+    mask.sampler = ImageSampler::linear();
+    mask
 }
 
 impl Pixels {
@@ -582,6 +615,10 @@ fn factory() -> Pixels {
             floor.rect(x + 2, y + 1, 6, 2, 0x687477);
         }
     }
+    decorate_rooms(&mut floor);
+    for wall in crate::game::world::WALLS {
+        bulkhead(&mut floor, wall.center, wall.half);
+    }
     for (x, y, cold) in [
         (19, 87, true),
         (400, 87, false),
@@ -608,7 +645,7 @@ fn factory() -> Pixels {
                 } else {
                     0
                 };
-                let glow = (21_000 / (180 + d) + sample(4) as usize + reflection) as u32;
+                let glow = (35_000 / (240 + d) + sample(4) as usize + reflection) as u32;
                 let rgb = &mut floor.data[py * 420 + px];
                 let [_, r, g, b] = rgb.to_be_bytes();
                 let add = if cold {
@@ -626,4 +663,164 @@ fn factory() -> Pixels {
         }
     }
     floor
+}
+
+fn bulkhead(floor: &mut Pixels, [x, y]: [f32; 2], [half_width, half_height]: [f32; 2]) {
+    let left = ((420. + x - half_width) / 2.).round() as usize;
+    let top = ((175. - y - half_height) / 2.).round() as usize;
+    let width = half_width as usize;
+    let height = half_height as usize;
+    let horizontal = width > height;
+    let length = width.max(height);
+    let thickness = width.min(height);
+    let mut stripe = |u: usize, v: usize, w: usize, h: usize, color| {
+        if horizontal {
+            floor.rect(left + u, top + v, w, h, color);
+        } else {
+            floor.rect(left + v, top + u, h, w, color);
+        }
+    };
+    stripe(0, 0, length, thickness + 2, 0x080e16);
+    stripe(1, 1, length - 2, thickness - 2, 0x45535e);
+    stripe(1, 1, length - 2, 1, 0x9fa598);
+    stripe(1, 3, length - 2, 2, 0x242d36);
+    stripe(1, 5, length - 2, 1, 0x555354);
+    for u in (3..length - 6).step_by(12) {
+        stripe(u, 0, 4, 7, 0x111c24);
+        stripe(u, 1, 3, 4, 0x67737a);
+        stripe(u, 1, 3, 1, 0xacbbad);
+        stripe(u + 1, 3, 1, 1, 0x2d3c47);
+    }
+    for end in [0, length - 10] {
+        stripe(end, 0, 10, 7, 0x101620);
+        for i in 0..4 {
+            stripe(end + 1 + i, 4 - i, 2, 1, 0xf4ae36);
+            stripe(end + 5 + i, 4 - i, 2, 1, 0xcb6d22);
+        }
+    }
+    let center = length / 2;
+    stripe(center - 7, 0, 14, 7, 0x0d161a);
+    stripe(center - 6, 1, 12, 4, 0x855025);
+    stripe(center - 5, 2, 10, 2, 0xffbc44);
+    stripe(center - 4, 2, 8, 1, 0xffefa7);
+}
+
+fn decorate_rooms(floor: &mut Pixels) {
+    for y in 10..165 {
+        for x in 12..408 {
+            let (r, g, b) = if (168..252).contains(&x) {
+                (70, 92, 106)
+            } else if !(95..325).contains(&x) {
+                if (x < 95) == (y < 87) {
+                    (115, 72, 68)
+                } else {
+                    (58, 96, 89)
+                }
+            } else {
+                (84, 86, 97)
+            };
+            let pixel = &mut floor.data[y * 420 + x];
+            let [_, red, green, blue] = pixel.to_be_bytes();
+            let shade = |v: u8, percentage: u32| (v as u32 * percentage / 100).min(255);
+            *pixel = shade(red, r) << 16 | shade(green, g) << 8 | shade(blue, b);
+        }
+    }
+    for x in [173, 244] {
+        for y in (18..154).step_by(12) {
+            floor.rect(x, y, 2, 9, 0x735529);
+            floor.rect(x, y, 1, 7, 0x9e7840);
+        }
+    }
+    for y in [60, 113] {
+        for x in (105..314).step_by(16) {
+            if !(165..255).contains(&x) {
+                floor.rect(x, y, 9, 1, 0x73664a);
+            }
+        }
+    }
+    for (x, y) in [(44, 61), (359, 105)] {
+        floor.rect(x, y, 15, 3, 0x763439);
+        floor.rect(x + 6, y - 6, 3, 15, 0x763439);
+        floor.rect(x + 1, y + 1, 13, 1, 0xc36e50);
+        floor.rect(x + 7, y - 5, 1, 13, 0xc36e50);
+    }
+    for (x, y) in [(48, 104), (359, 55)] {
+        floor.stamp(
+            x,
+            y,
+            ".....1.....
+....121....
+....121....
+...12221...
+...10001...
+..1200021..
+..1200021..
+.122222221.
+.122000221.
+12222222221
+11111111111",
+            &[0x202025, 0xb79038, 0x665329],
+        );
+    }
+    for x in [20, 384] {
+        for y in [22, 118] {
+            floor.rect(x, y, 13, 35, 0x0f1c20);
+            floor.rect(x + 1, y + 1, 11, 33, 0x445057);
+            floor.rect(x + 2, y + 2, 9, 31, 0x182429);
+            for k in (3..31).step_by(4) {
+                floor.rect(x + 3, y + k, 7, 2, 0x080f12);
+                floor.rect(x + 3, y + k + 2, 7, 1, 0x3c5054);
+            }
+        }
+    }
+    for x in [110, 266] {
+        for y in [11, 144] {
+            let warning = x > 200;
+            floor.rect(x, y, 43, 18, 0x0c151c);
+            floor.rect(x + 1, y + 1, 41, 16, 0x3a474c);
+            floor.rect(x + 3, y + 3, 37, 13, 0x101d24);
+            for k in [4, 13, 22, 31] {
+                floor.rect(x + k, y + 4, 8, 11, 0x283337);
+                floor.rect(x + k, y + 4, 8, 1, 0x4a5a58);
+                floor.rect(
+                    x + k + 1,
+                    y + 12,
+                    6,
+                    2,
+                    if warning { 0xa34a24 } else { 0x156862 },
+                );
+            }
+        }
+    }
+    for (x, y, light) in [
+        (124, 14, [15, 208, 205]),
+        (280, 14, [255, 113, 18]),
+        (124, 147, [15, 208, 205]),
+        (280, 147, [255, 113, 18]),
+    ] {
+        floor.rect(x - 2, y - 1, 19, 5, 0x152126);
+        floor.rect(
+            x,
+            y,
+            15,
+            3,
+            u32::from_be_bytes([0, light[0], light[1], light[2]]),
+        );
+        floor.rect(x + 1, y + 1, 13, 1, 0xfff6c8);
+        for py in 0..175usize {
+            for px in x - 30..x + 44 {
+                let d = px.abs_diff(x + 7).pow(2) + py.abs_diff(y).pow(2);
+                if d > 1200 {
+                    continue;
+                }
+                let rgb = &mut floor.data[py * 420 + px];
+                let mut bytes = rgb.to_be_bytes();
+                for channel in 0..3 {
+                    bytes[channel + 1] = bytes[channel + 1]
+                        .saturating_add((light[channel] as usize * 60 / (122 + d)) as u8);
+                }
+                *rgb = u32::from_be_bytes(bytes);
+            }
+        }
+    }
 }

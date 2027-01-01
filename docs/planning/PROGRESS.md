@@ -1,5 +1,13 @@
 # Estado de la primera entrega
 
+## Prototipo 0.0.3
+
+- Mundo y navegación — el agente de catálogo desarrolló los diez tramos de muro en game/world, las colisiones, el campo compartido por la horda y la validación de trayectorias. Las estructuras siguen siendo destructibles. La ruta compartida considera el mapa fijo y los enemigos pueden atacar las defensas que se interpongan.
+- Arte y presentación — el agente Android actualizó el suelo y las máscaras de luz. El coordinador integró la linterna, balizas, fogonazos, trazadoras, impactos y movimiento de sprites. La presentación reutiliza entidades de Bevy y limita los residuos a 32 manchas y 60 partículas simultáneas.
+- Audio — el agente de perfil añadió ocho señales sintetizadas con AAudio y ALSA. El coordinador las conectó al combate, las compras, el menú y el resultado.
+- Verificación del núcleo — 17 pruebas. La prueba de mundo verifica que una pared impide construir y disparar, y que un enemigo grande puede rodearla hasta llegar al jugador.
+- Quedan pendientes pruebas físicas de Android, medición de FPS y consumo, animaciones direccionales completas, música, iluminación con sombras y juego LAN. Esta versión es una compilación de prueba individual.
+
 ## Prototipo 0.0.2
 
 - El coordinador conectó el campamento, el comercio, los controles de inventario, la pausa, los efectos temporales y la economía de las diez rondas. El descanso individual espera confirmación. Los precios y recursos iniciales son provisionales.

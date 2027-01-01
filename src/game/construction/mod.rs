@@ -2,6 +2,7 @@ use super::{
     arena::{DOORS, Enemy},
     models::ConstructionDefinition,
     session::TICKS_PER_SECOND,
+    world,
 };
 
 const GENERATOR_REPAIR_COST: u32 = 10;
@@ -61,7 +62,7 @@ impl Structure {
                     .iter_mut()
                     .filter(|e| e.health > 0)
                     .map(|e| (distance(e.position, self.position), e))
-                    .filter(|(d, _)| *d <= 235.)
+                    .filter(|(d, e)| *d <= 235. && world::clear(self.position, e.position))
                     .min_by(|a, b| a.0.total_cmp(&b.0))
                 {
                     enemy.health = enemy.health.saturating_sub(32);
@@ -134,6 +135,9 @@ impl Defenses {
         {
             return Err("Terreno no válido".into());
         }
+        if !world::fits(position, radius) {
+            return Err("No se puede construir en un muro".into());
+        }
         if distance(player, position) < radius + PLAYER_RADIUS {
             return Err("Demasiado cerca del jugador".into());
         }
@@ -199,7 +203,11 @@ impl Defenses {
             }
             for enemy in enemies.iter_mut().filter(|e| e.health > 0) {
                 let radius = enemy.radius();
-                if structure.resolve_contact(&mut enemy.position, radius) && strike {
+                let touching = structure.resolve_contact(&mut enemy.position, radius);
+                if touching {
+                    world::resolve(&mut enemy.position, radius);
+                }
+                if touching && strike {
                     structure.health = structure.health.saturating_sub(enemy.damage);
                     if structure.health == 0 {
                         break;

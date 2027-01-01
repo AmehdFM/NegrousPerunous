@@ -68,6 +68,7 @@ impl Menu {
             if let Some(delta) = arena
                 .enemies
                 .iter()
+                .filter(|e| crate::game::world::clear(arena.player, e.position))
                 .map(|e| screen(e.position) - screen(arena.player))
                 .filter(|d| d.normalize_or_zero().dot(dir) > 0.95)
                 .min_by(|a, b| a.length_squared().total_cmp(&b.length_squared()))
@@ -85,7 +86,38 @@ impl Menu {
         self.elapsed += dt.min(0.2);
         let step = 1. / TICKS_PER_SECOND as f32;
         while self.elapsed >= step && arena.outcome.is_none() {
+            let before = (
+                arena.total_shots,
+                arena.health,
+                arena.armor,
+                arena.reload_ticks,
+                arena.player,
+            );
             arena.tick(catalog, input);
+            let volume = self.draft.settings.effects_volume;
+            let reduced = self.draft.settings.reduced_effects;
+            self.atmosphere.step(reduced, before.4 != arena.player);
+            if arena.total_shots != before.0 {
+                self.sound.play(Cue::Shot, volume);
+                if !reduced {
+                    self.atmosphere.shot(arena);
+                }
+            }
+            if arena.health < before.1 || arena.armor < before.2 {
+                self.atmosphere.hurt();
+                self.sound.play(Cue::Hit, volume);
+            }
+            if arena.reload_ticks > 0 && before.3 == 0 {
+                self.sound.play(Cue::Reload, volume);
+            }
+            if !reduced {
+                for &pos in &arena.casualties {
+                    self.atmosphere.impact(pos);
+                }
+            }
+            if arena.remaining_break_ticks > 0 {
+                break;
+            }
             self.elapsed -= step;
             self.dirty = true;
         }
@@ -99,6 +131,10 @@ impl Menu {
             self.dirty = true;
         }
         if let Some(victory) = arena.outcome {
+            self.sound.play(
+                if victory { Cue::Victory } else { Cue::Defeat },
+                self.draft.settings.effects_volume,
+            );
             let result = MatchResult {
                 id: format!("{:032x}", rand::random::<u128>()),
                 character_id: catalog.characters[self.character].id.clone(),
@@ -112,9 +148,17 @@ impl Menu {
         }
     }
 }
-pub(super) fn render(c: &mut Canvas, art: &art::Art, a: &Arena, character: usize, reduced: bool) {
+pub(super) fn render(
+    c: &mut Canvas,
+    art: &art::Art,
+    a: &Arena,
+    character: usize,
+    reduced: bool,
+    fx: &atmosphere::Atmosphere,
+) {
     c.image(480., 270., 840., 350., art.floor.clone(), -3.);
     defenses::draw(c, &a.defenses);
+    fx.draw(c, art, a, reduced);
     for drop in &a.loot.drops {
         let q = screen(drop.position);
         c.rect(q.x, q.y, 16., 16., 0x4f235f);
@@ -148,10 +192,16 @@ pub(super) fn render(c: &mut Canvas, art: &art::Art, a: &Arena, character: usize
     for e in &a.enemies {
         let q = screen(e.position);
         let width = e.radius() * 3.6;
+        let stride = if reduced {
+            0.
+        } else {
+            (fx.time * 9. + q.x * 0.04).sin().abs() * 2.5
+        };
+        c.rect(q.x, q.y + width * 0.39, width * 0.57, 4., 0x10171a);
         if let Some(image) = art.enemies.get(&e.id) {
             c.image(
                 q.x,
-                q.y,
+                q.y - stride,
                 if q.x < p.x { -width } else { width },
                 width,
                 image.clone(),
@@ -166,7 +216,11 @@ pub(super) fn render(c: &mut Canvas, art: &art::Art, a: &Arena, character: usize
     }
     c.image(
         p.x,
-        p.y,
+        p.y - if fx.walking && !reduced {
+            (fx.time * 14.).sin().abs() * 3.
+        } else {
+            0.
+        },
         if a.aim[0] < 0. { -42. } else { 42. },
         42.,
         art.characters[character].clone(),

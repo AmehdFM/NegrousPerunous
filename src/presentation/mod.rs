@@ -9,9 +9,11 @@ fn color(hex: u32) -> Color {
     Color::srgb_u8((hex >> 16) as u8, (hex >> 8) as u8, hex as u8)
 }
 
-#[derive(Component)]
-pub struct Layer;
+mod pool;
+pub use pool::Pool;
+pub mod atmosphere;
 pub struct Canvas<'a, 'w, 's> {
+    pub pool: &'a mut Pool,
     pub commands: &'a mut Commands<'w, 's>,
     pub scale: f32,
     pub depth: f32,
@@ -22,23 +24,22 @@ impl Canvas<'_, '_, '_> {
     }
     pub fn rect(&mut self, x: f32, y: f32, w: f32, h: f32, tint: u32) {
         self.depth += 0.001;
-        self.commands.spawn((
-            Layer,
+        let transform = self.at(x, y, self.depth);
+        self.pool.sprite(
+            self.commands,
             Sprite::from_color(color(tint), Vec2::new(w, h) * self.scale),
-            self.at(x, y, self.depth),
-        ));
+            transform,
+        );
     }
     pub fn text(&mut self, x: f32, y: f32, label: impl ToString, size: f32, tint: u32) {
-        self.commands.spawn((
-            Layer,
-            Text2d::new(label.to_string()),
-            TextFont {
-                font_size: FontSize::Px(size * self.scale),
-                ..default()
-            },
-            TextColor(color(tint)),
-            self.at(x, y, 2.),
-        ));
+        let transform = self.at(x, y, 2.);
+        self.pool.text(
+            self.commands,
+            label.to_string(),
+            transform,
+            size * self.scale,
+            tint,
+        );
     }
     pub fn banner(&mut self, title: &str, sub: &str) {
         self.rect(480., 22., 910., 3., MINT);
@@ -49,16 +50,17 @@ impl Canvas<'_, '_, '_> {
 pub mod art;
 impl Canvas<'_, '_, '_> {
     pub fn image(&mut self, x: f32, y: f32, w: f32, h: f32, texture: Handle<Image>, z: f32) {
-        self.commands.spawn((
-            Layer,
+        let transform = self.at(x, y, z);
+        self.pool.sprite(
+            self.commands,
             Sprite {
                 image: texture,
                 custom_size: Some(Vec2::new(w.abs(), h) * self.scale),
                 flip_x: w < 0.,
                 ..default()
             },
-            self.at(x, y, z),
-        ));
+            transform,
+        );
     }
 }
 pub mod defenses;

@@ -7,3 +7,5 @@ pub mod persistence;
 pub use android::database_path;
 #[cfg(not(target_os = "android"))]
 pub use desktop::database_path;
+#[cfg(feature = "client")]
+pub mod audio;

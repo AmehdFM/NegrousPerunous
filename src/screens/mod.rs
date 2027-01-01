@@ -1,3 +1,4 @@
+use crate::integrations::audio::{Audio, Cue};
 use crate::{
     app::storage::{Request, Storage},
     game::{arena::Arena, catalog::GameCatalog, models::*},
@@ -48,6 +49,8 @@ enum Action {
 #[derive(Resource)]
 pub struct Menu {
     storage: Storage,
+    sound: Audio,
+    atmosphere: atmosphere::Atmosphere,
     catalog: Result<GameCatalog, String>,
     sections: Vec<(String, Vec<String>)>,
     history: Vec<MatchResult>,
@@ -69,6 +72,8 @@ impl Menu {
         let sections = catalog.as_ref().map(|c| c.sections()).unwrap_or_default();
         let mut menu = Self {
             storage,
+            sound: Audio::start(),
+            atmosphere: Default::default(),
             catalog,
             sections,
             history: vec![],
@@ -131,6 +136,10 @@ impl Menu {
     }
     fn act(&mut self, action: Action) {
         self.dirty = true;
+        let volume = self.draft.settings.effects_volume;
+        if !matches!(action, Action::Trade(..) | Action::Resume) {
+            self.sound.play(Cue::Click, volume);
+        }
         match action {
             Action::Navigate(page) => {
                 self.message.clear();
@@ -160,14 +169,23 @@ impl Menu {
                 self.message = "Mutación adquirida".into();
             }
             Action::Trade(category, index) => {
-                self.message = self
-                    .arena
-                    .as_mut()
-                    .unwrap()
-                    .trade(self.catalog.as_ref().unwrap(), category, index)
-                    .unwrap_or_else(|e| e.to_string());
+                let outcome = self.arena.as_mut().unwrap().trade(
+                    self.catalog.as_ref().unwrap(),
+                    category,
+                    index,
+                );
+                self.sound.play(
+                    if outcome.is_ok() {
+                        Cue::Purchase
+                    } else {
+                        Cue::Click
+                    },
+                    volume,
+                );
+                self.message = outcome.unwrap_or_else(|e| e.to_string());
             }
             Action::Resume => {
+                self.sound.play(Cue::Wave, volume);
                 self.arena.as_mut().unwrap().resume();
                 self.page = Page::Playing;
                 self.elapsed = 0.;
@@ -220,6 +238,7 @@ impl Menu {
                 }
             }
             Action::Start(i) => {
+                self.atmosphere = Default::default();
                 self.character = i;
                 self.elapsed = 0.;
                 let catalog = self.catalog.as_ref().unwrap();
@@ -255,7 +274,7 @@ pub fn update(
     controls: Controls,
     art: Res<art::Art>,
     time: Res<Time>,
-    layers: Query<Entity, With<Layer>>,
+    mut pool: Local<Pool>,
 ) {
     let Controls {
         mouse,
@@ -326,13 +345,13 @@ pub fn update(
     }
     menu.previous_size = size;
     menu.dirty = false;
-    for e in &layers {
-        commands.entity(e).despawn();
-    }
+
     let mut canvas = Canvas {
+        pool: &mut pool,
         depth: 0.,
         commands: &mut commands,
         scale,
     };
     menu.draw(&mut canvas, &art);
+    pool.finish(&mut commands);
 }

@@ -493,6 +493,7 @@ impl Menu {
                     self.arena.as_ref().unwrap(),
                     self.character,
                     p.settings.reduced_effects,
+                    &self.atmosphere,
                 );
                 let kit = &self.arena.as_ref().unwrap().abilities;
                 ui.button(
