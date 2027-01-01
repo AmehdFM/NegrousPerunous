@@ -33,6 +33,7 @@ fn industrial_walls_block_shots_and_construction_but_allow_routes() {
     }
     assert!(position[0].hypot(position[1]) < 2.);
     let mut arena = Arena::new(&catalog, 0);
+    arena.remaining_break_ticks = 0;
     arena.tick(&catalog, PlayerCommand::default());
     arena.enemies.truncate(1);
     arena.enemies[0].position = start;

@@ -36,7 +36,6 @@ pub struct Damage {
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 pub enum Price {
     Starting,
-    Cash(u32),
     Roulette,
 }
 

@@ -5,10 +5,10 @@ fn section<T>(name: &str, rows: &[T], render: impl Fn(&T) -> String) -> (String,
 }
 
 fn price(value: Price) -> String {
-    match value {
-        Price::Starting => "Inicial".into(),
-        Price::Roulette => "Ruleta".into(),
-        Price::Cash(amount) => format!("${amount}"),
+    if value == Price::Starting {
+        "Inicial".into()
+    } else {
+        "Ruleta".into()
     }
 }
 
@@ -120,8 +120,8 @@ impl GameCatalog {
             }),
             section("Modos", &self.modes, |m| {
                 format!(
-                    "{} · {} oleadas · Hasta {} jugadores",
-                    m.name, m.waves, m.max_players
+                    "{} · Oleadas infinitas · Hasta {} jugadores",
+                    m.name, m.max_players
                 )
             }),
         ]

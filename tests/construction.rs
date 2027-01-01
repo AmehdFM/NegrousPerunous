@@ -28,7 +28,17 @@ fn construction_checks_footprints_and_power_before_spending_or_firing() {
     assert!(defenses.place(turret, [175., 0.], player).is_err());
     assert_eq!(defenses.scrap, initial - turret.scrap_cost);
     let mut arena = Arena::new(&catalog, 0);
+    arena.remaining_break_ticks = 0;
     arena.tick(&catalog, PlayerCommand::default());
+    arena.enemies[0].position = [-14., 0.];
+    let hp = arena.health;
+    let scrap = arena.defenses.scrap;
+    assert!(arena.build(turret, [-30., 0.]).is_err());
+    arena.build(turret, [44., 0.]).unwrap();
+    assert!(arena.build(turret, [44., 0.]).is_err());
+    assert_eq!(arena.defenses.scrap, scrap - turret.scrap_cost);
+    arena.tick(&catalog, PlayerCommand::default());
+    assert!(arena.health < hp);
     let enemy = &mut arena.enemies[0];
     let health = enemy.health;
     enemy.position = [75., 0.];

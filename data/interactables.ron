@@ -1,7 +1,9 @@
 [
     (id:"generator", name:"Generador", description:"Alimenta la red eléctrica", needs_power:false),
     (id:"medical_station", name:"Estación médica", description:"Restaura salud", needs_power:true),
-    (id:"roulette", name:"Ruleta", description:"Entrega un arma aleatoria", needs_power:true),
-    (id:"upgrade_station", name:"Mejoras", description:"Vende mejoras personales", needs_power:true),
-    (id:"armory", name:"Armería", description:"Vende armas y munición", needs_power:false),
+    (id:"roulette", name:"Ruleta", description:"Entrega un arma aleatoria", needs_power:false),
+    (id:"upgrade_station", name:"Mejoras", description:"Vende mejoras personales", needs_power:false),
+    (id:"armory", name:"Munición", description:"Repone la reserva del arma equipada", needs_power:false),
+    (id:"armor", name:"Armadura", description:"Compra o repara tu protección", needs_power:false),
+    (id:"weapon_upgrade", name:"Banco de armas", description:"Mejora el arma equipada hasta el nivel III", needs_power:false),
 ]

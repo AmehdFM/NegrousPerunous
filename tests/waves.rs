@@ -23,10 +23,24 @@ fn late_hordes_scale_and_refill_in_batches_without_backlog() {
         total += batch.len();
     }
     assert_eq!(total, 120);
-    assert!(!late.complete(1, false));
-    assert!(late.complete(0, false));
+    assert!(!late.complete(1));
+    assert!(late.complete(0));
     let mut last = wave(10);
     assert!(last.advance(0, 0)[0].boss);
-    assert!(!last.complete(0, false));
-    assert!(last.complete(3, true));
+    assert!(!last.complete(0));
+    while !last.advance(1200, 0).is_empty() {}
+    assert!(!last.complete(3));
+    assert!(last.complete(0));
+    let eleventh = wave(11).advance(0, 0).remove(0);
+    assert!(eleventh.health > group[0].health && eleventh.damage > group[0].damage);
+    for (number, boss) in [
+        (11, None),
+        (15, Some("executioner")),
+        (20, Some("abomination")),
+        (256, None),
+        (260, Some("abomination")),
+    ] {
+        let group = wave(number).advance(0, 0);
+        assert_eq!(group.iter().find(|e| e.boss).map(|e| e.id.as_str()), boss);
+    }
 }

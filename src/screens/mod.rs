@@ -1,3 +1,4 @@
+use crate::game::economy::{Station, StationAction};
 use crate::integrations::audio::{Audio, Cue};
 use crate::{
     app::storage::{Request, Storage},
@@ -20,13 +21,16 @@ enum Page {
     History(usize),
     Select,
     Skills(usize),
-    Camp,
-    Shop(usize, usize),
-    Place(usize),
-    Mutation,
     Pause,
     Playing,
     Results,
+}
+#[derive(Clone, Copy)]
+enum Tool {
+    Field,
+    Build(usize),
+    Perks(usize),
+    Mutate,
 }
 #[derive(Clone, Copy)]
 enum Action {
@@ -38,10 +42,11 @@ enum Action {
     Start(usize),
     Navigate(Page),
     Choose(usize),
-    Trade(usize, usize),
+    Interact(StationAction),
+    Panel(Tool),
+    Construct(usize),
     Repair,
     Switch,
-    Resume,
     Retry,
     Skill(bool),
     Unlock(usize, usize),
@@ -60,6 +65,8 @@ pub struct Menu {
     next: Page,
     error: String,
     message: String,
+    message_seconds: f32,
+    tool: Tool,
     buttons: Vec<(Rect, Action)>,
     previous_size: Vec2,
     arena: Option<Arena>,
@@ -83,6 +90,8 @@ impl Menu {
             next: Page::Home,
             error: String::new(),
             message: String::new(),
+            message_seconds: 0.,
+            tool: Tool::Field,
             buttons: vec![],
             previous_size: Vec2::ZERO,
             arena: None,
@@ -137,12 +146,13 @@ impl Menu {
     fn act(&mut self, action: Action) {
         self.dirty = true;
         let volume = self.draft.settings.effects_volume;
-        if !matches!(action, Action::Trade(..) | Action::Resume) {
+        if !matches!(action, Action::Interact(_)) {
             self.sound.play(Cue::Click, volume);
         }
+        self.message_seconds = 2.;
+        self.message.clear();
         match action {
             Action::Navigate(page) => {
-                self.message.clear();
                 self.page = page;
             }
             Action::Switch => self
@@ -165,31 +175,36 @@ impl Menu {
                     .as_mut()
                     .unwrap()
                     .select_mutation(self.catalog.as_ref().unwrap(), index);
-                self.page = Page::Camp;
+                self.tool = Tool::Field;
                 self.message = "Mutación adquirida".into();
             }
-            Action::Trade(category, index) => {
-                let outcome = self.arena.as_mut().unwrap().trade(
-                    self.catalog.as_ref().unwrap(),
-                    category,
-                    index,
-                );
+            Action::Panel(tool) => {
+                self.tool = tool;
+            }
+            Action::Construct(index) => {
+                let arena = self.arena.as_mut().unwrap();
+                let model = &self.catalog.as_ref().unwrap().constructions[index];
+                let point = gameplay::build_target(arena);
+                self.message = match arena.build(model, point) {
+                    Ok(()) => {
+                        self.tool = Tool::Field;
+                        format!("{} instalada", model.name)
+                    }
+                    Err(e) => e,
+                };
+            }
+            Action::Interact(action) => {
+                let arena = self.arena.as_mut().unwrap();
+                let result = arena.interact(self.catalog.as_ref().unwrap(), action);
                 self.sound.play(
-                    if outcome.is_ok() {
+                    if result.is_ok() {
                         Cue::Purchase
                     } else {
                         Cue::Click
                     },
                     volume,
                 );
-                self.message = outcome.unwrap_or_else(|e| e.to_string());
-            }
-            Action::Resume => {
-                self.sound.play(Cue::Wave, volume);
-                self.arena.as_mut().unwrap().resume();
-                self.page = Page::Playing;
-                self.elapsed = 0.;
-                self.message.clear();
+                self.message = result.unwrap_or_else(|e| e.to_string());
             }
             Action::Go(page) => {
                 self.page = page;
@@ -251,11 +266,10 @@ impl Menu {
                     )
                     .unwrap();
                 }
-                arena.cash = 1500;
-                arena.prepare();
+                self.tool = Tool::Field;
                 self.arena = Some(arena);
                 self.message.clear();
-                self.page = Page::Camp;
+                self.page = Page::Playing;
             }
         }
     }
@@ -301,23 +315,7 @@ pub fn update(
                 None
             }
         });
-    if let Page::Place(index) = menu.page
-        && let Some(point) = click.map(logical)
-        && (95.0..445.0).contains(&point.y)
-    {
-        let model = menu.catalog.as_ref().unwrap().constructions[index].clone();
-        let a = menu.arena.as_mut().unwrap();
-        let result = a
-            .defenses
-            .place(&model, [point.x - 480., 270. - point.y], a.player);
-        if result.is_ok() {
-            menu.page = Page::Camp;
-        }
-        menu.message = result
-            .map(|_| format!("{} instalada", model.name))
-            .unwrap_or_else(|e| e);
-        menu.dirty = true;
-    } else if let Some(point) = click.map(logical)
+    if let Some(point) = click.map(logical)
         && let Some((_, action)) = menu
             .buttons
             .iter()

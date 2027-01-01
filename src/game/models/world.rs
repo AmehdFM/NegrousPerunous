@@ -91,6 +91,6 @@ pub struct GameModeDefinition {
     pub id: String,
     pub name: String,
     pub map_ids: Vec<String>,
-    pub waves: u8,
+    pub opening_waves: u8,
     pub max_players: u8,
 }

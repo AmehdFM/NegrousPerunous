@@ -108,3 +108,46 @@ pub fn draw(c: &mut Canvas, defenses: &Defenses) {
     }
     c.depth = previous_depth;
 }
+
+pub fn stations(c: &mut Canvas, arena: &crate::game::arena::Arena, time: f32, reduced: bool) {
+    use crate::game::economy::Station;
+    let depth = c.depth;
+    c.depth = -1.3;
+    for (index, [x, y]) in crate::game::economy::BOXES.into_iter().enumerate() {
+        if index != arena.stations.active {
+            let (x, y) = (480. + x, 270. - y);
+            c.rect(x, y, 32., 22., INK);
+            c.rect(x, y - 6., 26., 3., STEEL);
+            c.rect(x, y + 7., 26., 2., STEEL);
+            c.rect(x, y, 6., 6., STEEL);
+        }
+    }
+    for (kind, [x, y]) in arena.stations.positions() {
+        let (x, y) = (480. + x, 270. - y);
+        let (tint, symbol) = match kind {
+            Station::Roulette => (GOLD, "?"),
+            Station::Ammo => (MINT, "III"),
+            Station::Armor => (0x75b8ff, "A"),
+            Station::Weapons => (0xff8f40, "+"),
+            Station::Perks => (0xca91ff, "P"),
+        };
+        if kind == Station::Roulette {
+            let length = (y - 99.).max(1.);
+            let pulse = if reduced { 0. } else { (time * 5.).sin() * 3. };
+            c.rect(x, y - length / 2., 11. + pulse, length, 0xb16c1b);
+            c.rect(x, y - length / 2., 4., length, GOLD);
+            c.rect(x, y - length / 2., 2., length, WHITE);
+            for offset in [-11., 11.] {
+                c.rect(x + offset, y - 21., 4., 4., GOLD);
+            }
+        }
+        c.rect(x, y, 32., 26., INK);
+        c.rect(x, y - 10., 26., 3., tint);
+        c.rect(x, y + 11., 26., 2., STEEL);
+        for dx in [-13., 13.] {
+            c.rect(x + dx, y + 2., 3., 14., STEEL);
+        }
+        c.text(x, y + 1., symbol, 15., tint);
+    }
+    c.depth = depth;
+}

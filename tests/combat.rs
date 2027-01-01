@@ -1,14 +1,20 @@
-use negrous_perunous::game::{arena::Arena, catalog::GameCatalog, session::PlayerCommand};
+use negrous_perunous::game::{
+    arena::Arena,
+    catalog::GameCatalog,
+    session::{PlayerCommand, TICKS_PER_SECOND},
+};
 
 #[test]
-fn weapon_reloads_and_terminal_outcomes_stop_the_simulation() {
+fn opening_countdown_allows_actions_and_death_ends_survival() {
     let mut catalog = GameCatalog::load().unwrap();
-    catalog.waves.truncate(1);
     catalog.waves[0].count = 1;
     catalog.enemies[0].health = 1;
     let mut arena = Arena::new(&catalog, 0);
     let idle = PlayerCommand::default();
     let starting = arena.magazine;
+    assert_eq!(arena.weapon, "glock_17");
+    assert_eq!(arena.remaining_break_ticks, 10 * TICKS_PER_SECOND);
+
     arena.tick(
         &catalog,
         PlayerCommand {
@@ -30,24 +36,31 @@ fn weapon_reloads_and_terminal_outcomes_stop_the_simulation() {
         arena.tick(&catalog, idle);
     }
     assert_eq!(arena.magazine, starting);
+    arena.active();
+    let cooldown = arena.abilities.cooldown_ms();
+    assert!(cooldown > 0);
+    while arena.remaining_break_ticks > 1 {
+        arena.tick(&catalog, idle);
+    }
+    assert!(arena.abilities.cooldown_ms() < cooldown);
+    assert!(arena.enemies.is_empty());
+    arena.tick(&catalog, idle);
+    assert_eq!(arena.enemies.len(), 1);
+    for _ in 0..1000 {
+        arena.tick(&catalog, idle);
+    }
+    assert_eq!(arena.outcome, Some(false));
+    let position = arena.player;
     arena.tick(
         &catalog,
         PlayerCommand {
+            movement: [1., 0.],
             fire: true,
-            aim: arena.enemies[0].position,
             ..idle
         },
     );
-    assert_eq!(arena.outcome, Some(true));
-    assert_eq!(arena.kills, 1);
-    let mut idle_player = Arena::new(&catalog, 0);
-    for _ in 0..800 {
-        idle_player.tick(&catalog, idle);
-        arena.tick(&catalog, idle);
-    }
-    assert_eq!(idle_player.outcome, Some(false));
-    assert_eq!(arena.outcome, Some(true));
-    assert_eq!(arena.kills, 1);
+    assert_eq!(arena.player, position);
+    assert_eq!(arena.total_shots, 1);
 }
 
 #[test]
@@ -57,6 +70,7 @@ fn acid_warns_before_impact_and_can_be_evaded() {
     catalog.enemies[0].debut = 1;
     catalog.waves[0].count = 1;
     let mut idle = Arena::new(&catalog, 0);
+    idle.remaining_break_ticks = 0;
     for _ in 0..90 {
         idle.tick(&catalog, PlayerCommand::default());
         if !idle.acid.is_empty() {
@@ -64,6 +78,7 @@ fn acid_warns_before_impact_and_can_be_evaded() {
         }
     }
     assert!(idle.acid[0].airborne());
+    idle.enemies[0].health = 0;
     let mut moving = idle.clone();
     for _ in 0..30 {
         idle.tick(&catalog, PlayerCommand::default());
@@ -75,74 +90,68 @@ fn acid_warns_before_impact_and_can_be_evaded() {
             },
         );
     }
+    assert_eq!(idle.wave, 2);
+    assert!(idle.remaining_break_ticks > 0);
     assert!(idle.health < idle.max_health);
     assert_eq!(moving.health, moving.max_health);
 }
 
 #[test]
-fn purchases_and_mutations_only_apply_during_their_intermission() {
-    let mut catalog = GameCatalog::load().unwrap();
-    for wave in &mut catalog.waves {
-        wave.count = 1;
-    }
-    let mut arena = Arena::new(&catalog, 0);
-    arena.prepare();
-    let index = catalog.weapons.iter().position(|w| w.id == "mp5").unwrap();
-    arena.cash = 1199;
-    assert!(arena.trade(&catalog, 0, index).is_err());
-    assert_eq!((arena.cash, arena.loadout.len()), (1199, 1));
-    arena.cash = 1200;
-    arena.trade(&catalog, 0, index).unwrap();
-    assert_eq!(arena.cash, 0);
-    assert_eq!(arena.weapon, "mp5");
-    for wave in 1..=3 {
-        arena.resume();
-        assert!(arena.trade(&catalog, 0, index).is_err());
-        arena.tick(&catalog, PlayerCommand::default());
-        assert_eq!(arena.wave, wave);
-        arena.enemies[0].health = 0;
-        arena.tick(&catalog, PlayerCommand::default());
-        assert_eq!(arena.wave, wave + 1);
-        assert_eq!(arena.weapon, "mp5");
-    }
-    assert_eq!(arena.choices.len(), 3);
-    arena.resume();
-    assert!(arena.remaining_break_ticks > 0);
-    arena.select_mutation(&catalog, 1);
-    arena.select_mutation(&catalog, 0);
-    assert_eq!(arena.perks.ids.len(), 1);
-    arena.resume();
-    assert_eq!(arena.remaining_break_ticks, 0);
-}
-
-#[test]
-fn ten_rounds_end_on_the_final_boss_and_never_start_an_eleventh() {
+fn survival_continues_past_bosses_with_live_countdowns_and_mutation_offers() {
     let catalog = GameCatalog::load().unwrap();
     let mut arena = Arena::new(&catalog, 0);
-    for number in 1..=10 {
+    let idle = PlayerCommand::default();
+    for number in 1_u32..=10 {
         assert_eq!(arena.wave, number);
-        if !arena.choices.is_empty() {
-            arena.select_mutation(&catalog, 0);
+        let seconds = if number == 1 { 10 } else { 20 };
+        assert_eq!(arena.remaining_break_ticks, seconds * TICKS_PER_SECOND);
+        for _ in 1..seconds * TICKS_PER_SECOND {
+            arena.tick(&catalog, idle);
         }
-        arena.resume();
+        assert!(arena.enemies.is_empty());
+        arena.tick(&catalog, idle);
+        assert!(!arena.enemies.is_empty());
+        if number == 4 {
+            assert_eq!(arena.choices.len(), 3);
+            arena.select_mutation(&catalog, 0);
+            arena.select_mutation(&catalog, 1);
+            assert_eq!(arena.perks.ids.len(), 1);
+        }
         let before = arena.kills;
         for _ in 0..2000 {
-            arena.tick(&catalog, PlayerCommand::default());
-            if arena.outcome.is_some() || arena.wave != number {
-                break;
-            }
             for enemy in &mut arena.enemies {
                 enemy.health = 0;
             }
+            arena.tick(&catalog, idle);
+            if arena.wave != number {
+                break;
+            }
         }
-        if number < 10 {
-            assert_eq!(
-                arena.kills - before,
-                u32::from(catalog.waves[usize::from(number - 1)].count) + u32::from(number == 5)
-            );
-            assert_eq!(arena.choices.len(), if number % 3 == 0 { 3 } else { 0 });
+        assert_eq!(arena.wave, number + 1);
+        assert_eq!(
+            arena.kills - before,
+            u32::from(catalog.waves[number as usize - 1].count)
+                + u32::from(number.is_multiple_of(5))
+        );
+        if number.is_multiple_of(3) {
+            assert_eq!(arena.choices.len(), 3);
         }
+        assert_eq!(arena.outcome, None);
     }
-    assert_eq!(arena.wave, 10);
-    assert_eq!(arena.outcome, Some(true));
+    let before = arena.player;
+    arena.tick(
+        &catalog,
+        PlayerCommand {
+            movement: [1., 0.],
+            fire: true,
+            ..idle
+        },
+    );
+    assert_ne!(arena.player, before);
+    assert_eq!(arena.total_shots, 1);
+    for _ in 1..20 * TICKS_PER_SECOND {
+        arena.tick(&catalog, idle);
+    }
+    assert_eq!(arena.wave, 11);
+    assert!(!arena.enemies.is_empty());
 }

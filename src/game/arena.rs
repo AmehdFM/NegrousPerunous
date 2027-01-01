@@ -1,4 +1,4 @@
-mod intermission;
+mod loadout;
 pub mod loot;
 use super::{
     abilities::{AbilityKit, SkillAction},
@@ -60,11 +60,17 @@ impl Enemy {
     }
     fn speed_at(&self, tick: u32) -> f32 {
         let multiplier = match self.id.as_str() {
-            "executioner" if self.health * 5 <= self.maximum_health * 2 => 1.7,
+            "executioner" if u64::from(self.health) * 5 <= u64::from(self.maximum_health) * 2 => {
+                1.7
+            }
             "runner" if tick % 75 > 45 => 0.55,
             "stalker" if tick % 96 < 8 => 1.8,
             "abomination" if self.health <= self.maximum_health / 3 => 1.9,
-            "abomination" if self.health <= self.maximum_health * 2 / 3 => 1.4,
+            "abomination"
+                if self.health <= self.maximum_health - self.maximum_health.div_ceil(3) =>
+            {
+                1.4
+            }
             _ => 1.0,
         };
         self.speed * multiplier
@@ -131,6 +137,7 @@ impl Acid {
 pub struct Arena {
     pub player: [f32; 2],
     pub loot: loot::Loot,
+    pub stations: super::economy::Stations,
     pub defenses: super::construction::Defenses,
     pub perks: super::mutations::Perks,
     pub choices: Vec<String>,
@@ -144,7 +151,7 @@ pub struct Arena {
     pub magazine: u16,
     pub enemies: Vec<Enemy>,
     pub acid: Vec<Acid>,
-    pub wave: u8,
+    pub wave: u32,
     pub kills: u32,
     pub outcome: Option<bool>,
     pub remaining_break_ticks: u32,
@@ -155,13 +162,13 @@ pub struct Arena {
     pub cash: u32,
     pub abilities: AbilityKit,
     turret: [f32; 2],
-    capacity: u16,
+    pub(crate) capacity: u16,
     pub total_shots: u32,
     pub casualties: Vec<[f32; 2]>,
     scheduler: WaveScheduler,
     navigation: world::FlowField,
     tick_number: u32,
-    fire_ticks: u32,
+    pub(crate) fire_ticks: u32,
     invulnerability_ticks: u32,
     door: usize,
 }
@@ -194,6 +201,7 @@ impl Arena {
         Self {
             player: [0., 0.],
             loot: Default::default(),
+            stations: Default::default(),
             defenses: Default::default(),
             perks: Default::default(),
             choices: vec![],
@@ -210,12 +218,12 @@ impl Arena {
             wave: 1,
             kills: 0,
             outcome: None,
-            remaining_break_ticks: 0,
+            remaining_break_ticks: 10 * TICKS_PER_SECOND,
             reload_ticks: 0,
             weapon: gun.id.clone(),
             aim: [1., 0.],
             flash_ticks: 0,
-            cash: 0,
+            cash: 1500,
             abilities: AbilityKit::new(catalog, &profile.id).expect("validated character"),
             turret: [0.0, 0.0],
             capacity: gun.magazine,
@@ -233,7 +241,6 @@ impl Arena {
 
     pub fn active(&mut self) {
         if self.outcome.is_none()
-            && self.remaining_break_ticks == 0
             && let Some(action) = self.abilities.active()
         {
             self.perform(action);
@@ -242,7 +249,6 @@ impl Arena {
 
     pub fn ultimate(&mut self) {
         if self.outcome.is_none()
-            && self.remaining_break_ticks == 0
             && let Some(action) = self.abilities.ultimate()
         {
             self.perform(action);
@@ -337,9 +343,6 @@ impl Arena {
         if self.outcome.is_some() {
             return;
         }
-        if !self.choices.is_empty() {
-            return;
-        }
         let gun = if self.capacity > 0 && self.magazine == 0 && self.loadout[self.slot].reserve == 0
         {
             catalog
@@ -374,29 +377,24 @@ impl Arena {
         }
         let elapsed = 1000 / TICKS_PER_SECOND + u32::from(self.tick_number.is_multiple_of(3));
         self.tick_skills(elapsed);
-        if self.remaining_break_ticks > 0 {
-            self.remaining_break_ticks -= 1;
-            return;
-        }
+        self.stations.tick();
         self.tick_loot(catalog);
-        self.spawn_group(elapsed);
+        self.remaining_break_ticks = self.remaining_break_ticks.saturating_sub(1);
+        if self.remaining_break_ticks == 0 {
+            self.spawn_group(elapsed);
+        }
         self.fire(&gun, input);
         self.defenses.tick(&mut self.enemies);
         let health_before = self.health;
-        let boss_killed = self.enemies.iter().any(|e| e.boss && e.health == 0);
         self.remove_dead(catalog);
-        if self.scheduler.complete(self.enemies.len(), boss_killed) {
-            self.finish_wave(catalog);
-            return;
-        }
         self.move_enemies();
         self.tick_acid();
         if self.health < health_before {
             self.unhurt_ms = 0;
         } else {
-            self.unhurt_ms += elapsed;
+            self.unhurt_ms = self.unhurt_ms.saturating_add(elapsed);
         }
-        if self.tick_number.is_multiple_of(TICKS_PER_SECOND) {
+        if self.health > 0 && self.tick_number.is_multiple_of(TICKS_PER_SECOND) {
             self.health =
                 (self.health + self.perks.regen_per_second(self.unhurt_ms)).min(self.max_health);
         }
@@ -407,6 +405,8 @@ impl Arena {
         self.remove_dead(catalog);
         if self.health == 0 {
             self.outcome = Some(false);
+        } else if self.remaining_break_ticks == 0 && self.scheduler.complete(self.enemies.len()) {
+            self.finish_wave(catalog);
         }
     }
 
@@ -547,45 +547,45 @@ impl Arena {
             }
             self.loot.roll(e.position, catalog.powerups.len());
             self.casualties.push(e.position);
-            self.kills += 1;
+            self.kills = self.kills.saturating_add(1);
             self.abilities.add_charge(if e.boss { 30 } else { 5 });
-            self.defenses.scrap += self.perks.scrap(if e.boss { 15 } else { 1 });
+            self.defenses.scrap = self
+                .defenses
+                .scrap
+                .saturating_add(self.perks.scrap(if e.boss { 15 } else { 1 }));
             if rand::random::<f32>() < self.perks.recycle_chance() {
                 self.magazine = (self.magazine + 1).min(self.capacity);
             }
-            self.cash += (1 + u32::from(self.loot.active("double_cash")))
-                * self.perks.kill_cash(if e.boss {
-                    2000
-                } else if e.id == "walker" {
-                    50
-                } else {
-                    200
-                });
+            self.cash = self.cash.saturating_add(
+                (1 + u32::from(self.loot.active("double_cash")))
+                    * self.perks.kill_cash(if e.boss {
+                        2000
+                    } else if e.id == "walker" {
+                        50
+                    } else {
+                        200
+                    }),
+            );
             false
         });
     }
 
     fn finish_wave(&mut self, catalog: &GameCatalog) {
-        self.cash += if self.loot.active("double_cash") {
-            1000
-        } else {
-            500
-        };
-        self.acid.clear();
-        if usize::from(self.wave) == catalog.waves.len() {
-            self.outcome = Some(true);
-            return;
-        }
-        self.wave += 1;
-        self.scheduler = WaveScheduler::new(self.wave, catalog, Difficulty::default(), 1)
-            .expect("validated wave");
-        self.health = self.max_health;
-        self.armor = self.perks.armor(30);
-        self.supply(catalog);
-        self.prepare();
-        if (self.wave - 1).is_multiple_of(3) {
+        self.cash = self
+            .cash
+            .saturating_add(if self.loot.active("double_cash") {
+                1000
+            } else {
+                500
+            });
+        if self.wave.is_multiple_of(3) && self.choices.is_empty() {
             self.choices = self.perks.choices(catalog, rand::random());
         }
+        self.wave = self.wave.saturating_add(1);
+        let difficulty = Difficulty::default();
+        self.remaining_break_ticks = u32::from(difficulty.break_seconds) * TICKS_PER_SECOND;
+        self.scheduler =
+            WaveScheduler::new(self.wave, catalog, difficulty, 1).expect("validated survival wave");
     }
 
     fn tick_acid(&mut self) {

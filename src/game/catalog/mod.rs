@@ -152,8 +152,8 @@ impl GameCatalog {
         for mode in &self.modes {
             if mode.map_ids.is_empty()
                 || mode.max_players == 0
-                || mode.waves == 0
-                || usize::from(mode.waves) > self.waves.len()
+                || mode.opening_waves == 0
+                || usize::from(mode.opening_waves) > self.waves.len()
                 || mode
                     .map_ids
                     .iter()

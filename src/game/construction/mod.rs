@@ -227,3 +227,34 @@ impl Defenses {
         }
     }
 }
+
+impl super::arena::Arena {
+    pub fn build(
+        &mut self,
+        kind: &ConstructionDefinition,
+        position: [f32; 2],
+    ) -> Result<(), String> {
+        use super::economy::{BOXES, FIXED_STATIONS};
+        if self.outcome.is_some() {
+            return Err("Partida terminada".into());
+        }
+        if !world::clear(self.player, position) {
+            return Err("Hay un muro en medio".into());
+        }
+        if BOXES
+            .into_iter()
+            .chain(FIXED_STATIONS.into_iter().map(|(_, p)| p))
+            .any(|station| distance(position, station) < 32.)
+        {
+            return Err("Acceso a estación ocupado".into());
+        }
+        if self
+            .enemies
+            .iter()
+            .any(|e| distance(position, e.position) < e.radius() + 13.)
+        {
+            return Err("Hay un enemigo en esa posición".into());
+        }
+        self.defenses.place(kind, position, self.player)
+    }
+}

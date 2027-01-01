@@ -2,9 +2,15 @@ use super::*;
 use std::collections::BTreeMap;
 
 #[derive(Debug, Clone)]
+pub enum PickupKind {
+    Ammo,
+    Powerup(usize),
+}
+
+#[derive(Debug, Clone)]
 pub struct Pickup {
     pub position: [f32; 2],
-    pub index: usize,
+    pub kind: PickupKind,
     ttl: u32,
 }
 #[derive(Debug, Clone, Default)]
@@ -19,13 +25,19 @@ impl Loot {
         self.timers.contains_key(id)
     }
     pub(super) fn roll(&mut self, position: [f32; 2], count: usize) {
-        if count > 0 && rand::random::<f32>() < 0.045 {
-            self.drops.push(Pickup {
-                position,
-                index: rand::random_range(0..count),
-                ttl: 20 * TICKS_PER_SECOND,
-            });
-        }
+        let chance = rand::random::<f32>();
+        let kind = if chance < 0.045 && count > 0 {
+            PickupKind::Powerup(rand::random_range(0..count))
+        } else if chance < 0.145 {
+            PickupKind::Ammo
+        } else {
+            return;
+        };
+        self.drops.push(Pickup {
+            position,
+            kind,
+            ttl: 20 * TICKS_PER_SECOND,
+        });
     }
 }
 impl Arena {
@@ -39,16 +51,32 @@ impl Arena {
             self.loot.notice.clear();
         }
         let mut picked = Vec::new();
+        if self.loot.drops.is_empty() {
+            return;
+        }
+        let capacity = self.reserve_capacity(catalog);
+        let current = &mut self.loadout[self.slot];
         self.loot.drops.retain_mut(|drop| {
             drop.ttl -= 1;
             if length(displacement(self.player, drop.position)) < 26. {
-                picked.push(drop.index);
+                if matches!(drop.kind, PickupKind::Ammo) {
+                    if current.reserve >= capacity {
+                        return drop.ttl > 0;
+                    }
+                    current.reserve = current.reserve.saturating_add(self.capacity).min(capacity);
+                }
+                picked.push(drop.kind.clone());
                 false
             } else {
                 drop.ttl > 0
             }
         });
-        for i in picked {
+        for kind in picked {
+            let PickupKind::Powerup(i) = kind else {
+                self.loot.notice = "Munición".into();
+                self.loot.notice_ticks = 2 * TICKS_PER_SECOND;
+                continue;
+            };
             let item = &catalog.powerups[i];
             let id = &item.effect.id;
             self.loot.notice = item.effect.name.clone();
@@ -63,8 +91,10 @@ impl Arena {
                     for w in &mut self.loadout {
                         if let Some(gun) = catalog.weapons.iter().find(|gun| gun.id == w.weapon_id)
                         {
-                            w.magazine = self.perks.magazine(gun.magazine);
-                            w.reserve = self.perks.reserve(gun.magazine.saturating_mul(9));
+                            let base =
+                                crate::game::economy::leveled_magazine(gun.magazine, w.level);
+                            w.magazine = self.perks.magazine(base);
+                            w.reserve = self.perks.reserve(base.saturating_mul(9));
                         }
                     }
                     self.magazine = self.capacity;

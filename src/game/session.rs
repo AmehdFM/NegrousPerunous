@@ -16,7 +16,7 @@ pub struct PlayerCommand {
 pub enum GameEvent {
     Joined(PlayerId),
     Fired(PlayerId),
-    WaveStarted(u8),
+    WaveStarted(u32),
     Finished { victory: bool },
 }
 
@@ -31,7 +31,7 @@ pub struct Survivor {
 pub struct SessionSnapshot {
     pub tick: u64,
     pub players: BTreeMap<PlayerId, Survivor>,
-    pub wave: u8,
+    pub wave: u32,
 }
 
 #[derive(Default)]

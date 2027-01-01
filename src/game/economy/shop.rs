@@ -13,7 +13,7 @@ use rand::{
 
 pub const ROULETTE_COST: u32 = 950;
 pub const SALE_COST: u32 = 10;
-pub const UPGRADE_COSTS: [u32; 5] = [500, 1000, 1500, 2000, 2500];
+pub const UPGRADE_COSTS: [u32; 3] = [5000, 12500, 25000];
 
 pub fn equip_base(model: &WeaponDefinition) -> WeaponInstance {
     WeaponInstance {
@@ -24,46 +24,6 @@ pub fn equip_base(model: &WeaponDefinition) -> WeaponInstance {
         level: 0,
         modifiers: Vec::new(),
     }
-}
-
-pub fn buy_weapon(
-    catalog: &GameCatalog,
-    wallet: &mut Wallet,
-    inventory: &mut Inventory,
-    id: &str,
-) -> Result<(), TradeError> {
-    let model = catalog
-        .weapons
-        .iter()
-        .find(|w| w.id == id)
-        .ok_or(TradeError::Unavailable)?;
-    let Price::Cash(price) = model.price else {
-        return Err(TradeError::Unavailable);
-    };
-    if inventory
-        .firearms
-        .iter()
-        .chain(inventory.melee.iter())
-        .any(|w| w.weapon_id == id)
-    {
-        return Err(TradeError::Duplicate);
-    }
-    let melee = matches!(model.projectile, ProjectileDefinition::Contact);
-    let capacity = if inventory.items.contains_key("third_arm") {
-        3
-    } else {
-        2
-    };
-    if !melee && inventory.firearms.len() >= capacity {
-        return Err(TradeError::Full);
-    }
-    wallet.spend(price)?;
-    if melee {
-        inventory.melee = Some(equip_base(model))
-    } else {
-        inventory.firearms.push(equip_base(model))
-    }
-    Ok(())
 }
 
 pub fn buy_upgrade(
@@ -159,7 +119,7 @@ pub fn spin(
     let model = catalog
         .weapons
         .iter()
-        .filter(|w| w.price != Price::Starting)
+        .filter(|w| w.price == Price::Roulette)
         .choose(rng)
         .ok_or(TradeError::Unavailable)?;
     let mut item = equip_base(model);
@@ -197,4 +157,43 @@ pub fn recycle(
     scrap.collect(5 + u32::from(weapon.level) * 2)?;
     inventory.firearms.remove(index);
     Ok(())
+}
+
+pub fn leveled_magazine(base: u16, level: u8) -> u16 {
+    if level == 0 {
+        base
+    } else {
+        base.saturating_add(base.div_ceil(4))
+    }
+}
+
+pub fn apply_level(gun: &mut WeaponDefinition, level: u8) {
+    if level == 0 {
+        return;
+    }
+    gun.magazine = leveled_magazine(gun.magazine, level);
+    gun.damage = match level {
+        1 => gun.damage.saturating_add(gun.damage.div_ceil(2)),
+        2 => gun.damage.saturating_mul(2),
+        _ => gun.damage.saturating_mul(3),
+    };
+    if level >= 2 {
+        gun.reload_ms = gun.reload_ms.saturating_sub(gun.reload_ms / 4);
+    }
+    if level >= 3 {
+        match &mut gun.projectile {
+            ProjectileDefinition::Contact => gun.range *= 1.5,
+            ProjectileDefinition::Grenade { radius, .. } => *radius *= 1.5,
+            ProjectileDefinition::Hitscan if gun.pellets > 1 => {
+                gun.pellets = gun.pellets.saturating_add(3)
+            }
+            ProjectileDefinition::Hitscan if gun.penetration > 0 => {
+                gun.penetration = gun.penetration.saturating_add(3)
+            }
+            ProjectileDefinition::Hitscan if gun.magazine > 50 => {
+                gun.rpm = gun.rpm.saturating_add(gun.rpm / 3)
+            }
+            ProjectileDefinition::Hitscan => gun.penetration = gun.penetration.saturating_add(1),
+        }
+    }
 }

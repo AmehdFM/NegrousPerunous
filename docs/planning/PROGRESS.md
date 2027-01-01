@@ -1,5 +1,11 @@
 # Estado de la primera entrega
 
+## Prototipo 0.0.4
+
+- [Supervivencia continua](SURVIVAL.md). El agente de simulación integró las oleadas infinitas y los temporizadores. El de catálogo implementó las transacciones y la ruleta. El de interfaz sustituyó el campamento por controles de campo. Coordinación integró inventario, botín, construcción, datos y pruebas.
+- En Linux se comprobó el inicio con perfil de la versión anterior, la colocación de una barricada durante la cuenta atrás y la llegada automática de la horda. Las pruebas del núcleo cubren daño durante construcción, reservas completas, rotación y paso a la oleada 11.
+- La validación física de esta versión en Android y las mediciones de rendimiento siguen pendientes. La partida sigue siendo individual.
+
 ## Prototipo 0.0.3
 
 - Mundo y navegación — el agente de catálogo desarrolló los diez tramos de muro en game/world, las colisiones, el campo compartido por la horda y la validación de trayectorias. Las estructuras siguen siendo destructibles. La ruta compartida considera el mapa fijo y los enemigos pueden atacar las defensas que se interpongan.

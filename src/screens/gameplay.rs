@@ -7,6 +7,10 @@ fn screen([x, y]: [f32; 2]) -> Vec2 {
     Vec2::new(480. + x, 270. - y)
 }
 
+pub(super) fn build_target(arena: &Arena) -> [f32; 2] {
+    (Vec2::from(arena.player) + Vec2::from(arena.aim) * 44.).to_array()
+}
+
 impl Menu {
     pub(super) fn play(
         &mut self,
@@ -15,7 +19,14 @@ impl Menu {
         keys: &ButtonInput<KeyCode>,
         cursor: Option<Vec2>,
     ) {
+        self.message_seconds = (self.message_seconds - dt).max(0.);
         let arena = self.arena.as_mut().unwrap();
+        if (matches!(self.tool, Tool::Perks(_))
+            && arena.stations.near(arena.player) != Some(Station::Perks))
+            || (matches!(self.tool, Tool::Mutate) && arena.choices.is_empty())
+        {
+            self.tool = Tool::Field;
+        }
         let catalog = self.catalog.as_ref().unwrap();
         if keys.just_pressed(KeyCode::Escape) {
             self.page = Page::Pause;
@@ -39,7 +50,7 @@ impl Menu {
         }
         let mut reload = keys.pressed(KeyCode::KeyR);
         for point in fingers {
-            if point.y < 85. {
+            if point.y < 95. {
                 continue;
             }
             if point.y > 460.
@@ -92,6 +103,7 @@ impl Menu {
                 arena.armor,
                 arena.reload_ticks,
                 arena.player,
+                arena.remaining_break_ticks,
             );
             arena.tick(catalog, input);
             let volume = self.draft.settings.effects_volume;
@@ -115,19 +127,10 @@ impl Menu {
                     self.atmosphere.impact(pos);
                 }
             }
-            if arena.remaining_break_ticks > 0 {
-                break;
+            if before.5 > 0 && arena.remaining_break_ticks == 0 {
+                self.sound.play(Cue::Wave, volume);
             }
             self.elapsed -= step;
-            self.dirty = true;
-        }
-        if arena.remaining_break_ticks > 0 {
-            self.page = if arena.choices.is_empty() {
-                Page::Camp
-            } else {
-                Page::Mutation
-            };
-            self.message.clear();
             self.dirty = true;
         }
         if let Some(victory) = arena.outcome {
@@ -139,7 +142,7 @@ impl Menu {
                 id: format!("{:032x}", rand::random::<u128>()),
                 character_id: catalog.characters[self.character].id.clone(),
                 weapon_id: arena.weapon.clone(),
-                wave: arena.wave.into(),
+                wave: arena.wave,
                 kills: arena.kills,
                 revives: 0,
                 victory,
@@ -158,12 +161,24 @@ pub(super) fn render(
 ) {
     c.image(480., 270., 840., 350., art.floor.clone(), -3.);
     defenses::draw(c, &a.defenses);
+    defenses::stations(c, a, fx.time, reduced);
     fx.draw(c, art, a, reduced);
     for drop in &a.loot.drops {
         let q = screen(drop.position);
-        c.rect(q.x, q.y, 16., 16., 0x4f235f);
-        c.rect(q.x, q.y, 11., 4., GOLD);
-        c.rect(q.x, q.y, 4., 11., GOLD);
+        match &drop.kind {
+            crate::game::arena::loot::PickupKind::Ammo => {
+                c.rect(q.x, q.y, 20., 16., 0x133e29);
+                for dx in [-6., 0., 6.] {
+                    c.rect(q.x + dx, q.y, 4., 9., 0x91fb8b);
+                    c.rect(q.x + dx, q.y - 5., 2., 2., GOLD);
+                }
+            }
+            crate::game::arena::loot::PickupKind::Powerup(_) => {
+                c.rect(q.x, q.y, 16., 16., 0x4f235f);
+                c.rect(q.x, q.y, 11., 4., GOLD);
+                c.rect(q.x, q.y, 4., 11., GOLD);
+            }
+        }
     }
     if !a.loot.notice.is_empty() {
         c.text(480., 124., &a.loot.notice, 20., GOLD);
@@ -233,38 +248,35 @@ pub(super) fn render(
         }
     }
     c.text(
-        150.,
-        41.,
-        format!("PV {} / {}   +{}", a.health, a.max_health, a.armor),
-        20.,
+        118.,
+        18.,
+        format!("PV {}/{}   +{}", a.health, a.max_health, a.armor),
+        17.,
         WHITE,
     );
     c.text(
-        430.,
-        41.,
+        334.,
+        18.,
         format!("OLEADA {:02}   ·   {} BAJAS", a.wave, a.kills),
-        19.,
+        16.,
         GOLD,
     );
     c.text(
-        480.,
-        74.,
-        format!("$ {}    ·    {} chatarra", a.cash, a.defenses.scrap),
-        15.,
+        570.,
+        18.,
+        format!("${}   ·   {} chatarra", a.cash, a.defenses.scrap),
+        16.,
         MINT,
     );
-    if a.remaining_break_ticks > 0 {
-        c.text(
-            480.,
-            145.,
-            format!(
-                "REFUERZOS EN  {}",
-                a.remaining_break_ticks.div_ceil(TICKS_PER_SECOND)
-            ),
-            22.,
-            GOLD,
-        );
-    }
+    let phase = if a.remaining_break_ticks > 0 {
+        format!(
+            "Horda en {} s",
+            a.remaining_break_ticks.div_ceil(TICKS_PER_SECOND)
+        )
+    } else {
+        format!("{} en zona", a.enemies.len())
+    };
+    c.text(818., 18., phase, 17., GOLD);
     for (pos, name) in [(WALK, "MOVER"), (FIRE, "DISPARAR")] {
         for i in 0..20 {
             let q = pos + Vec2::from_angle(i as f32 * std::f32::consts::TAU / 20.) * 51.;
@@ -280,8 +292,9 @@ pub(super) fn render(
         "CUCHILLO".to_string()
     } else {
         format!(
-            "{}  {}/{}",
+            "{} +{}  {}/{}",
             a.weapon.to_uppercase().replace('_', " "),
+            current.level,
             a.magazine,
             current.reserve
         )

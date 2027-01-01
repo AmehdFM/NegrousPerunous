@@ -290,200 +290,10 @@ impl Menu {
                 ui.back(Select);
                 ui.button(717., 484., 346., "COMENZAR", Start(i));
             }
-            Camp => {
-                let a = self.arena.as_ref().unwrap();
-                let data = self.catalog.as_ref().unwrap();
-                let weapon = data.weapons.iter().find(|w| w.id == a.weapon).unwrap();
-                ui.canvas.banner(
-                    &format!("PREPARACIÓN    /    OLEADA {:02}", a.wave),
-                    &format!(
-                        "$ {}    ·    {} chatarra    ·    {}    ·    Red {}",
-                        a.cash,
-                        a.defenses.scrap,
-                        weapon.name,
-                        if a.defenses.powered() {
-                            "activa"
-                        } else {
-                            "apagada"
-                        }
-                    ),
-                );
-                for (i, (label, action)) in [
-                    ("ARMERÍA", Navigate(Shop(0, 0))),
-                    ("MEJORAS", Navigate(Shop(1, 0))),
-                    (
-                        if a.loot.active("clearance") {
-                            "RULETA   $10"
-                        } else {
-                            "RULETA   $950"
-                        },
-                        Trade(2, 0),
-                    ),
-                    ("CAMBIAR ARMA", Switch),
-                ]
-                .into_iter()
-                .enumerate()
-                {
-                    ui.button(234., 155. + 69. * i as f32, 360., label, action);
-                }
-                for (i, kind) in data.constructions.iter().enumerate() {
-                    ui.button(
-                        699.,
-                        155. + 69. * i as f32,
-                        404.,
-                        &format!("{}   ·   {} chatarra", kind.name, kind.scrap_cost),
-                        Navigate(Place(i)),
-                    );
-                }
-                ui.canvas.text(
-                    480.,
-                    423.,
-                    if self.message.is_empty() {
-                        "Al llenar los espacios, las compras sustituyen el arma activa."
-                    } else {
-                        &self.message
-                    },
-                    17.,
-                    GOLD,
-                );
-                ui.button(120., 488., 165., "SALIR", Navigate(Pause));
-                ui.button(406., 488., 356., "Reparar generador · 10", Repair);
-                ui.button(757., 488., 286., "INICIAR OLEADA", Resume);
-            }
-            Shop(category, page) => {
-                let a = self.arena.as_ref().unwrap();
-                let data = self.catalog.as_ref().unwrap();
-                ui.canvas.banner(
-                    &format!(
-                        "{}   /   $ {}",
-                        if category == 0 { "ARMERÍA" } else { "MEJORAS" },
-                        a.cash
-                    ),
-                    if self.message.is_empty() {
-                        "Toca una opción para comprarla"
-                    } else {
-                        &self.message
-                    },
-                );
-                let offers: Vec<_> = if category == 0 {
-                    data.weapons
-                        .iter()
-                        .enumerate()
-                        .filter_map(|(i, w)| {
-                            if let Price::Cash(price) = w.price {
-                                Some((
-                                    i,
-                                    format!("{}   ·   ${}", w.name, price),
-                                    format!(
-                                        "Daño {} × {}   /   {} RPM",
-                                        w.damage, w.pellets, w.rpm
-                                    ),
-                                ))
-                            } else {
-                                None
-                            }
-                        })
-                        .collect()
-                } else {
-                    data.upgrades
-                        .iter()
-                        .enumerate()
-                        .map(|(i, u)| {
-                            (
-                                i,
-                                format!("{}   ·   ${}", u.effect.name, u.price),
-                                u.effect.description.clone(),
-                            )
-                        })
-                        .collect()
-                };
-                for (j, (index, name, details)) in offers.iter().skip(page * 6).take(6).enumerate()
-                {
-                    let x = 250. + 460. * (j % 2) as f32;
-                    let y = 151. + 108. * (j / 2) as f32;
-                    ui.button(x, y, 420., name, Trade(category, *index));
-                    ui.canvas.text(
-                        x,
-                        y + 43.,
-                        details,
-                        15f32.min(665. / details.chars().count() as f32),
-                        MUTED,
-                    );
-                }
-                ui.button(157., 488., 230., "< CAMPAMENTO", Navigate(Camp));
-                if page > 0 {
-                    ui.button(
-                        440.,
-                        488.,
-                        184.,
-                        "ANTERIOR",
-                        Navigate(Shop(category, page - 1)),
-                    );
-                }
-                if offers.len() > (page + 1) * 6 {
-                    ui.button(
-                        761.,
-                        488.,
-                        230.,
-                        "SIGUIENTE",
-                        Navigate(Shop(category, page + 1)),
-                    );
-                }
-            }
-            Place(index) => {
-                let a = self.arena.as_ref().unwrap();
-                let kind = &self.catalog.as_ref().unwrap().constructions[index];
-                ui.canvas.text(
-                    480.,
-                    46.,
-                    format!("{}    /    Toca el suelo para construir", kind.name),
-                    23.,
-                    GOLD,
-                );
-                ui.canvas
-                    .image(480., 270., 840., 350., art.floor.clone(), -3.);
-                defenses::draw(ui.canvas, &a.defenses);
-                ui.canvas.image(
-                    480. + a.player[0],
-                    270. - a.player[1],
-                    42.,
-                    42.,
-                    art.characters[self.character].clone(),
-                    1.,
-                );
-                ui.button(142., 490., 210., "CANCELAR", Navigate(Camp));
-                ui.canvas.text(595., 490., &self.message, 16., WHITE);
-            }
-            Mutation => {
-                let a = self.arena.as_ref().unwrap();
-                ui.canvas.banner(
-                    "ELIGE UNA MUTACIÓN",
-                    "Una mejora gratuita para el resto de la partida",
-                );
-                for (i, id) in a.choices.iter().enumerate() {
-                    let m = self
-                        .catalog
-                        .as_ref()
-                        .unwrap()
-                        .mutations
-                        .iter()
-                        .find(|m| m.effect.id == *id)
-                        .unwrap();
-                    let y = 164. + 124. * i as f32;
-                    ui.button(480., y, 690., &m.effect.name, Choose(i));
-                    ui.canvas
-                        .text(480., y + 48., &m.effect.description, 17., GOLD);
-                }
-            }
             Pause => {
                 ui.canvas
                     .banner("PAUSA", "Si abandonas se perderá la partida actual");
-                let back = if self.arena.as_ref().unwrap().remaining_break_ticks > 0 {
-                    Camp
-                } else {
-                    Playing
-                };
-                ui.button(480., 215., 380., "CONTINUAR", Navigate(back));
+                ui.button(480., 215., 380., "CONTINUAR", Navigate(Playing));
                 ui.button(480., 320., 380., "ABANDONAR PARTIDA", Go(Home));
             }
             Playing => {
@@ -510,8 +320,18 @@ impl Menu {
                     &format!("E · {} %", kit.charge()),
                     Skill(true),
                 );
-                ui.button(704., 39., 144., "CAMBIAR", Switch);
-                ui.button(874., 39., 144., "PAUSA", Navigate(Pause));
+                let arena = self.arena.as_ref().unwrap();
+                ui.field_controls(arena, self.catalog.as_ref().unwrap(), self.tool);
+                if self.message_seconds > 0. && !self.message.is_empty() {
+                    ui.canvas.rect(480., 151., 470., 25., PANEL);
+                    ui.canvas.text(
+                        480.,
+                        151.,
+                        &self.message,
+                        16f32.min(695. / self.message.chars().count() as f32),
+                        GOLD,
+                    );
+                }
             }
             Results => {
                 if let Some(m) = self.history.first() {
@@ -539,5 +359,201 @@ impl Menu {
                 ui.back(Home);
             }
         }
+    }
+}
+
+impl Layout<'_, '_, '_, '_> {
+    fn field_controls(&mut self, a: &Arena, data: &GameCatalog, tool: Tool) {
+        const Y: f32 = 63.;
+        self.button(892., Y, 112., "PAUSA", Navigate(Pause));
+        if !matches!(tool, Tool::Field) || a.stations.near(a.player) != Some(Station::Roulette) {
+            use crate::game::session::TICKS_PER_SECOND;
+            let stations = &a.stations;
+            if stations.offer.is_some() {
+                let seconds = stations.offer_ticks.div_ceil(TICKS_PER_SECOND);
+                self.canvas.text(
+                    480.,
+                    177.,
+                    format!("Recoger en la caja · {seconds} s"),
+                    16.,
+                    GOLD,
+                );
+            } else if stations.spin_ticks > 0 {
+                let seconds = stations.spin_ticks.div_ceil(TICKS_PER_SECOND);
+                self.canvas
+                    .text(480., 177., format!("Sorteo · {seconds} s"), 16., GOLD);
+            }
+        }
+        match tool {
+            Tool::Field => {
+                self.button(88., Y, 155., "CONSTRUIR", Panel(Tool::Build(0)));
+                self.button(236., Y, 124., "CAMBIAR", Switch);
+                let pending = !a.choices.is_empty();
+                if pending {
+                    self.button(745., Y, 154., "MUTACIÓN", Panel(Tool::Mutate));
+                }
+                let right = if pending { 660. } else { 828. };
+                self.contextual(a, data, 307., right);
+            }
+            Tool::Build(index) => {
+                let total = data.constructions.len() + 1;
+                self.button(66., Y, 110., "CERRAR", Panel(Tool::Field));
+                self.button(
+                    167.,
+                    Y,
+                    72.,
+                    "<",
+                    Panel(Tool::Build((index + total - 1) % total)),
+                );
+                self.button(790., Y, 72., ">", Panel(Tool::Build((index + 1) % total)));
+                if let Some(item) = data.constructions.get(index) {
+                    let label =
+                        format!("Construir {}   ·   {} chatarra", item.name, item.scrap_cost);
+                    self.button(478., Y, 530., &label, Construct(index));
+                    let [x, y] = super::gameplay::build_target(a);
+                    for dx in [-15., 15.] {
+                        for dy in [-15., 15.] {
+                            self.canvas.rect(480. + x + dx, 270. - y + dy, 5., 5., GOLD);
+                        }
+                    }
+                } else {
+                    self.button(478., Y, 530., "Reparar generador   ·   10 chatarra", Repair);
+                }
+            }
+            Tool::Perks(index) => {
+                let total = data.upgrades.len();
+                self.button(66., Y, 110., "CERRAR", Panel(Tool::Field));
+                if let Some(upgrade) = data.upgrades.get(index) {
+                    self.button(
+                        167.,
+                        Y,
+                        72.,
+                        "<",
+                        Panel(Tool::Perks((index + total - 1) % total)),
+                    );
+                    self.button(790., Y, 72., ">", Panel(Tool::Perks((index + 1) % total)));
+                    let label = if a.perks.has(&upgrade.effect.id) {
+                        format!("{}   ·   En uso", upgrade.effect.name)
+                    } else {
+                        format!("{}   ·   ${}", upgrade.effect.name, upgrade.price)
+                    };
+                    self.button(478., Y, 530., &label, Interact(StationAction::Perk(index)));
+                    self.canvas
+                        .text(480., 105., &upgrade.effect.description, 15., GOLD);
+                }
+            }
+            Tool::Mutate => {
+                self.button(66., Y, 110., "CERRAR", Panel(Tool::Field));
+                for (i, id) in a.choices.iter().take(3).enumerate() {
+                    if let Some(m) = data.mutations.iter().find(|m| m.effect.id == *id) {
+                        let x = 244. + 235. * i as f32;
+                        self.button(x, Y, 224., &m.effect.name, Choose(i));
+                        self.canvas.text(
+                            x,
+                            105.,
+                            &m.effect.description,
+                            14f32.min(340. / m.effect.description.chars().count() as f32),
+                            GOLD,
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    fn contextual(&mut self, a: &Arena, data: &GameCatalog, left: f32, right: f32) {
+        use crate::game::{
+            economy::{AMMO_COST, ARMOR_COST, ROULETTE_COST, SALE_COST, UPGRADE_COSTS},
+            session::TICKS_PER_SECOND,
+        };
+        let x = (left + right) / 2.;
+        let width = right - left;
+        let current = &a.loadout[a.slot];
+        let nearby = a.stations.near(a.player);
+        let stations = &a.stations;
+        let pickup_seconds = stations.offer_ticks.div_ceil(TICKS_PER_SECOND);
+        let spin_seconds = stations.spin_ticks.div_ceil(TICKS_PER_SECOND);
+        let (label, action) = match nearby {
+            Some(Station::Roulette) => {
+                if let Some(item) = &stations.offer {
+                    let name = data
+                        .weapons
+                        .iter()
+                        .find(|w| w.id == item.weapon_id)
+                        .map_or("Arma", |w| w.name.as_str());
+                    let rarity = data
+                        .rarities
+                        .iter()
+                        .find(|r| r.id == item.rarity_id)
+                        .map_or("", |r| r.name.as_str());
+                    let accept_width = width - 112.;
+                    self.button(
+                        left + accept_width / 2.,
+                        63.,
+                        accept_width,
+                        &format!("Tomar {name} · {pickup_seconds} s"),
+                        Interact(StationAction::Accept),
+                    );
+                    self.button(
+                        right - 52.,
+                        63.,
+                        104.,
+                        "RECHAZAR",
+                        Interact(StationAction::Reject),
+                    );
+                    self.canvas.text(
+                        x,
+                        105.,
+                        format!("{rarity}  ·  {} modificadores", item.modifiers.len()),
+                        16.,
+                        GOLD,
+                    );
+                    return;
+                }
+                if spin_seconds > 0 {
+                    self.canvas
+                        .text(x, 63., format!("Sorteo · {spin_seconds} s"), 18., GOLD);
+                    return;
+                }
+                let cost = if a.loot.active("clearance") {
+                    SALE_COST
+                } else {
+                    ROULETTE_COST
+                };
+                (
+                    format!("Ruleta  ${cost}  ·  {} tiradas", stations.remaining),
+                    Interact(StationAction::Spin),
+                )
+            }
+            Some(Station::Ammo) => (
+                format!("Munición   ·   ${AMMO_COST}"),
+                Interact(StationAction::Ammo),
+            ),
+            Some(Station::Armor) => (
+                format!("Armadura   ·   ${ARMOR_COST}"),
+                Interact(StationAction::Armor),
+            ),
+            Some(Station::Weapons) => {
+                let Some(cost) = UPGRADE_COSTS.get(usize::from(current.level)) else {
+                    self.canvas.text(x, 63., "Arma al máximo", 18., MINT);
+                    return;
+                };
+                (
+                    format!("Arma nivel {}   ·   ${cost}", current.level + 1),
+                    Interact(StationAction::Upgrade),
+                )
+            }
+            Some(Station::Perks) => ("Mejoras personales".to_owned(), Panel(Tool::Perks(0))),
+            None => {
+                let hint = if a.defenses.powered() {
+                    "Sigue el haz para conseguir armas"
+                } else {
+                    "Sin energía · Repara el generador"
+                };
+                self.canvas.text(x, 63., hint, 16., MUTED);
+                return;
+            }
+        };
+        self.button(x, 63., width, &label, action);
     }
 }

@@ -11,7 +11,7 @@ impl Default for Difficulty {
             damage_multiplier: 1.0,
             count_multiplier: 1.0,
             income_multiplier: 1.0,
-            break_seconds: 45,
+            break_seconds: 20,
         }
     }
 }
@@ -29,7 +29,6 @@ pub struct Spawn {
 pub struct WaveScheduler {
     roster: Vec<Spawn>,
     boss: Option<Spawn>,
-    final_boss: bool,
     remaining: usize,
     emitted: usize,
     wait_ms: u32,
@@ -41,16 +40,11 @@ fn scaled(base: u32, multiplier: f32) -> u32 {
 
 impl WaveScheduler {
     pub fn new(
-        number: u8,
+        number: u32,
         catalog: &GameCatalog,
         difficulty: Difficulty,
         players: u8,
     ) -> Result<Self, String> {
-        let wave = catalog
-            .waves
-            .iter()
-            .find(|w| w.number == number)
-            .ok_or_else(|| format!("No existe la oleada {number}"))?;
         if number == 0
             || players == 0
             || [
@@ -63,8 +57,21 @@ impl WaveScheduler {
         {
             return Err("Dificultad o participantes inválidos".into());
         }
+        let final_template = catalog.waves.last().ok_or("Faltan las oleadas iniciales")?;
+        let extra_rounds = number.saturating_sub(u32::from(final_template.number));
+        let wave = if extra_rounds == 0 {
+            catalog.waves.iter().find(|w| u32::from(w.number) == number)
+        } else if number.is_multiple_of(5) {
+            let bosses: Vec<_> = catalog.waves.iter().filter(|w| w.boss.is_some()).collect();
+            let index = (number / 5 - 1) as usize % bosses.len().max(1);
+            bosses.get(index).copied()
+        } else {
+            catalog.waves.iter().rfind(|w| w.boss.is_none())
+        }
+        .unwrap_or(final_template);
+        let group_total = u32::from(wave.count).saturating_add(extra_rounds.saturating_mul(5));
         let extra_players = f32::from(players - 1);
-        let rounds = f32::from(number - 1);
+        let rounds = (number - 1) as f32;
         let health =
             difficulty.health_multiplier * (1.0 + 0.1 * rounds) * (1.0 + 0.1 * extra_players);
         let damage = difficulty.damage_multiplier * (1.0 + 0.05 * rounds);
@@ -72,7 +79,7 @@ impl WaveScheduler {
         let roster: Vec<_> = catalog
             .enemies
             .iter()
-            .filter(|e| e.debut <= number)
+            .filter(|e| u32::from(e.debut) <= number)
             .map(|e| Spawn {
                 id: e.id.clone(),
                 health: scaled(e.health, health),
@@ -102,9 +109,8 @@ impl WaveScheduler {
         };
         Ok(Self {
             roster,
-            final_boss: boss.is_some() && usize::from(number) == catalog.waves.len(),
             boss,
-            remaining: scaled(u32::from(wave.count), count) as usize,
+            remaining: scaled(group_total, count) as usize,
             emitted: 0,
             wait_ms: 0,
         })
@@ -134,10 +140,7 @@ impl WaveScheduler {
         group
     }
 
-    pub fn complete(&self, active_count: usize, boss_killed: bool) -> bool {
-        if self.final_boss {
-            return self.boss.is_none() && boss_killed;
-        }
+    pub fn complete(&self, active_count: usize) -> bool {
         self.remaining == 0 && self.boss.is_none() && active_count == 0
     }
 }
