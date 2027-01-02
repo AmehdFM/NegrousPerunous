@@ -48,6 +48,16 @@ Coordinación controla contratos, dependencias, versiones, integración, pruebas
 - [ ] Medir tiempos de simulación, dibujo y memoria en Android durante hordas. Revisar sectores, reutilización, calidad, límite de FPS y suspensión.
 - [ ] Verificar reanudación sin saltos de tiempo y comparar sesiones equivalentes antes y después. Documentar dispositivo, resolución y percentiles.
 
+### Tamaño del APK Android ARM64
+
+En la [versión 0.0.11](https://github.com/AmehdFM/NegrousPerunous/releases/tag/v0.0.11), el APK de desarrollo ocupó 109,67 MiB y el de `release` 70,58 MiB. La reducción fue del 35,65 % con la biblioteca nativa sin comprimir en ambos casos. El objetivo exploratorio de 25 a 50 MB queda por validar.
+
+- [ ] Automatizar la compilación `release` en los scripts de Android y en GitHub Actions. Mantener disponible la compilación de desarrollo.
+- [ ] Comparar el perfil estándar con LTO fino y completo, `codegen-units = 1` y `opt-level` en `s` y `z`. Variar un ajuste por vez sobre la misma revisión.
+- [ ] Revisar dependencias y funciones opcionales de Bevy. Medir el ahorro al retirar las que el juego no usa.
+- [ ] Evaluar la compresión de la biblioteca nativa y la extracción al instalar. Comparar tamaño de descarga, espacio instalado y tiempo de arranque.
+- [ ] Verificar firma, alineación de 16 KiB, instalación y actualización sin pérdida del perfil. Comparar FPS y memoria en la misma horda y dispositivo antes de elegir la configuración.
+
 ## 0.0.14 · Cooperación local
 
 - [ ] Simulación en game/session.rs y game/arena. Procesar entradas independientes de varios jugadores en un mundo común. Separar recursos individuales y compartidos.
