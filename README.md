@@ -1,8 +1,8 @@
 # NegrousPerunous
 
-Juego de supervivencia cenital en Rust y Bevy. El prototipo 0.0.6 ofrece un perfil local, un catálogo navegable y supervivencia individual con oleadas infinitas.
+Juego de supervivencia cenital en Rust y Bevy. El prototipo 0.0.7 ofrece un perfil local, un catálogo navegable y supervivencia individual con oleadas infinitas.
 
-[Plan maestro](docs/planning/MASTER_PLAN.md) · [Estado y limitaciones](docs/planning/PROGRESS.md) · [Diseño](docs/diseno.html) · [Compilar Android](android/README.md)
+[Plan previo a LAN](docs/planning/ROADMAP.md) · [Mecánicas](docs/planning/MECHANICS.md) · [Plan maestro](docs/planning/MASTER_PLAN.md) · [Estado y limitaciones](docs/planning/PROGRESS.md) · [Diseño](docs/diseno.html) · [Compilar Android](android/README.md)
 
 ## Probar en Linux
 
@@ -19,6 +19,14 @@ La máquina III repone la reserva por $250. Los cartuchos verdes que dejan los e
 Pulsa Construir, usa las flechas y apunta hacia un espacio libre. El marco indica la posición que ocupará la defensa. Confirma pulsando su nombre. El mismo menú permite reparar el generador.
 
 Usa Esc o Pausa para detener el combate individual. Al morir se registran resultados. Salir descarta la sesión. El progreso de personaje permite gastar puntos en especializaciones.
+
+## Equipo rápido
+
+Pulsa Equipo en el margen izquierdo o B. Selecciona Granada, apunta con el control derecho y confirma con Lanzar. G prepara y confirma el lanzamiento en dos pulsaciones. El trazado dorado indica el recorrido y el punto de detonación tras 1,5 segundos. Puedes cancelar sin gastar la granada. El juego sigue activo.
+
+Empiezas con dos granadas, un botiquín (H, hasta 50 PV) y una placa (V, hasta 40 de armadura). Al pasar de oleada recibes una granada y, según la oleada que empieza, una placa en las pares o un botiquín en las impares. Caben tres granadas y dos unidades de cada consumible.
+
+El M79 dispara un proyectil que explota al chocar o agotar su alcance. Las granadas de mano rebotan contra los muros. Las explosiones dañan y empujan a los enemigos con intensidad decreciente según la distancia. El jugador no recibe daño propio.
 
 ## Complejo Industrial 07
 

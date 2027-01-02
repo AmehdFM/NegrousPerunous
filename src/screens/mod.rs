@@ -1,4 +1,5 @@
 use crate::game::economy::{Station, StationAction};
+use crate::game::gear::Item as GearItem;
 use crate::integrations::audio::{Audio, Cue};
 use crate::{
     app::storage::{Request, Storage},
@@ -28,6 +29,8 @@ enum Page {
 #[derive(Clone, Copy)]
 enum Tool {
     Field,
+    Gear,
+    Throw,
     Build(usize),
     Perks(usize),
     Mutate,
@@ -44,6 +47,7 @@ enum Action {
     Choose(usize),
     Interact(StationAction),
     Panel(Tool),
+    Use(GearItem),
     Construct(usize),
     Repair,
     Switch,
@@ -68,6 +72,7 @@ pub struct Menu {
     message: String,
     message_seconds: f32,
     tool: Tool,
+    wait_for_aim_release: bool,
     buttons: Vec<(Rect, Action)>,
     previous_size: Vec2,
     arena: Option<Arena>,
@@ -94,6 +99,7 @@ impl Menu {
             message: String::new(),
             message_seconds: 0.,
             tool: Tool::Field,
+            wait_for_aim_release: false,
             buttons: vec![],
             previous_size: Vec2::ZERO,
             arena: None,
@@ -180,7 +186,21 @@ impl Menu {
                 self.message = "Mutación adquirida".into();
             }
             Action::Panel(tool) => {
+                if matches!(self.tool, Tool::Throw) {
+                    self.wait_for_aim_release = true;
+                }
                 self.tool = tool;
+            }
+            Action::Use(item) => {
+                let result = self.arena.as_mut().unwrap().use_item(item);
+                if result.is_ok() {
+                    self.wait_for_aim_release = matches!(self.tool, Tool::Throw);
+                    self.tool = Tool::Field;
+                } else if matches!(item, GearItem::Frag) {
+                    self.wait_for_aim_release = true;
+                    self.tool = Tool::Gear;
+                }
+                self.message = result.unwrap_or_else(|reason| reason);
             }
             Action::Construct(index) => {
                 let arena = self.arena.as_mut().unwrap();
@@ -276,6 +296,7 @@ impl Menu {
             Action::Start(i) => {
                 self.atmosphere = Default::default();
                 self.gamepad = Default::default();
+                self.wait_for_aim_release = false;
                 self.character = i;
                 self.elapsed = 0.;
                 let catalog = self.catalog.as_ref().unwrap();

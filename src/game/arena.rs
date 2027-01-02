@@ -1,4 +1,5 @@
 mod ballistics;
+pub mod ordnance;
 pub use ballistics::Impact;
 mod loadout;
 pub mod loot;
@@ -102,6 +103,9 @@ pub struct Arena {
     pub last_weapon_id: String,
     pub recoil: f32,
     pub impacts: Vec<Impact>,
+    pub gear: super::gear::Gear,
+    pub ordnance: ordnance::Ordnance,
+    pub traces: Vec<ballistics::Trace>,
     pub weapon: String,
     pub aim: [f32; 2],
     pub flash_ticks: u32,
@@ -171,6 +175,9 @@ impl Arena {
             last_weapon_id: String::new(),
             recoil: 0.,
             impacts: Vec::new(),
+            gear: Default::default(),
+            ordnance: Default::default(),
+            traces: Vec::with_capacity(16),
             weapon: gun.id.clone(),
             aim: [1., 0.],
             flash_ticks: 0,
@@ -336,6 +343,7 @@ impl Arena {
         if self.remaining_break_ticks == 0 {
             self.spawn_group(elapsed);
         }
+        self.tick_ordnance();
         self.fire(&gun, input);
         self.defenses.tick(&mut self.enemies);
         let health_before = self.health;
@@ -453,6 +461,19 @@ impl Arena {
             let (sin, cos) = angle.sin_cos();
             let dx = self.aim[0] * cos - self.aim[1] * sin;
             let dy = self.aim[1] * cos + self.aim[0] * sin;
+            let direction = [dx, dy];
+            if let super::models::ProjectileDefinition::Grenade { speed, radius } = gun.projectile {
+                self.launch_round(
+                    direction,
+                    speed,
+                    radius,
+                    gun.range,
+                    self.perks.damage(damage, gun, critical, false),
+                    critical,
+                );
+                return;
+            }
+            let reach = world::ray_distance(self.player, direction, gun.range, 0.);
             let mut hits: Vec<_> = self
                 .enemies
                 .iter_mut()
@@ -462,7 +483,7 @@ impl Arena {
                     let offset = (x * dy - y * dx).abs();
                     (e.health > 0
                         && forward > 0.
-                        && forward <= gun.range
+                        && forward <= reach
                         && offset <= e.radius() + 3.
                         && world::clear(self.player, e.position))
                     .then_some((forward, e))
@@ -474,7 +495,20 @@ impl Arena {
             } else {
                 1 + gun.penetration as usize
             };
-            let center = hits.first().map(|(_, e)| e.position);
+            if !Self::melee(gun) {
+                let distance = count
+                    .checked_sub(1)
+                    .and_then(|n| hits.get(n))
+                    .map_or(reach, |hit| hit.0);
+                self.traces.push(ballistics::Trace {
+                    start: self.player,
+                    end: [
+                        self.player[0] + dx * distance,
+                        self.player[1] + dy * distance,
+                    ],
+                    wall: distance == reach && reach < gun.range,
+                });
+            }
             for (_, e) in hits.into_iter().take(count) {
                 let low = e.health <= e.maximum_health / 3;
                 let base = if low {
@@ -495,11 +529,6 @@ impl Arena {
                 if Self::melee(gun) && e.health == 0 {
                     healed += self.abilities.melee_kill_heal();
                 }
-            }
-            if let (Some(pos), super::models::ProjectileDefinition::Grenade { radius, .. }) =
-                (center, gun.projectile)
-            {
-                self.area_damage(pos, radius, damage / 2);
             }
         }
         self.health = (self.health + healed).min(self.max_health);
@@ -551,6 +580,7 @@ impl Arena {
         }
         self.wave = self.wave.saturating_add(1);
         let difficulty = Difficulty::default();
+        self.gear.restock(self.wave);
         self.remaining_break_ticks = u32::from(difficulty.break_seconds) * TICKS_PER_SECOND;
         self.scheduler =
             WaveScheduler::new(self.wave, catalog, difficulty, 1).expect("validated survival wave");

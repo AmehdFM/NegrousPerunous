@@ -11,6 +11,7 @@ pub struct Impact {
 
 impl Arena {
     pub(super) fn recover_aim(&mut self) {
+        self.traces.clear();
         self.recoil = (self.recoil - 6. / TICKS_PER_SECOND as f32).max(0.);
         self.impacts.retain_mut(|hit| {
             hit.age += 1;
@@ -54,4 +55,11 @@ pub(super) fn record(hits: &mut Vec<Impact>, position: [f32; 2], damage: u32, cr
             age: 0,
         });
     }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Trace {
+    pub start: [f32; 2],
+    pub end: [f32; 2],
+    pub wall: bool,
 }

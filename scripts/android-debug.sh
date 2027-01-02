@@ -28,11 +28,14 @@ args=()
 if [[ -d assets ]]; then args+=(-A "$root/assets"); fi
 "$tools/aapt2" link -I "$platform" --manifest android/AndroidManifest.xml "${args[@]}" -o "$out/unsigned.apk"
 (cd "$out" && zip -q -0 unsigned.apk lib/arm64-v8a/libnegrous_perunous.so)
+rm "$out/lib/arm64-v8a/libnegrous_perunous.so"
 "$tools/zipalign" -f -P 16 4 "$out/unsigned.apk" "$out/aligned.apk"
+rm "$out/unsigned.apk"
 if [[ ! -f "$key" ]]; then
     keytool -genkeypair -keystore "$key" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug"
 fi
 "$tools/apksigner" sign --ks "$key" --ks-pass pass:android --out "$apk" "$out/aligned.apk"
+rm "$out/aligned.apk"
 "$tools/apksigner" verify --verbose "$apk"
 "$tools/zipalign" -c -P 16 4 "$apk"
 "$tools/aapt2" dump badging "$apk"

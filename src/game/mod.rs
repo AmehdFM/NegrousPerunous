@@ -4,6 +4,7 @@ pub mod catalog;
 pub mod construction;
 pub mod economy;
 pub mod exploration;
+pub mod gear;
 pub mod models;
 pub mod mutations;
 pub mod progression;

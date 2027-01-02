@@ -11,6 +11,7 @@ const BLOCK: usize = RATE / 100;
 pub enum Cue {
     Shot(WeaponSound),
     Hit,
+    Explosion,
     Reload,
     Purchase,
     Wave,
@@ -101,6 +102,7 @@ impl Voice {
                 WeaponSound::Saw => (168, 104., 258., 0.47),
             },
             Cue::Hit => (85, 125., 65., 0.46),
+            Cue::Explosion => (420, 150., 28., 0.82),
             Cue::Reload => (100, 2650., 740., 0.55),
             Cue::Purchase => (115, 760., 1660., 0.06),
             Cue::Wave => (385, 175., 560., 0.12),

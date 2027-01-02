@@ -24,7 +24,6 @@ pub struct Atmosphere {
     pub time: f32,
     pub walking: bool,
     damage: u8,
-    trace: Option<(Vec2, Vec2)>,
 }
 impl Canvas<'_, '_, '_> {
     fn overlay(
@@ -64,7 +63,7 @@ impl Atmosphere {
         self.time += 1. / 30.;
         self.walking = walking;
         self.damage = self.damage.saturating_sub(1);
-        self.trace = None;
+
         if reduced {
             self.particles.clear();
             self.stains.clear();
@@ -131,11 +130,9 @@ impl Atmosphere {
         }
         let origin = Vec2::from(a.player);
         let direction = Vec2::from(a.aim);
-        let reach = light_reach(a, 250.);
+
         let muzzle = origin + direction * 18.;
-        if reach > 18. {
-            self.trace = Some((muzzle, origin + direction * reach));
-        }
+
         if self.particles.len() < self.budget() {
             self.particles.push(Particle {
                 material: Material::Brass,
@@ -238,9 +235,15 @@ impl Atmosphere {
                 -2.4,
             );
         }
-        if let Some((start, end)) = self.trace {
+        for trace in &a.traces {
+            let start = Vec2::from(trace.start);
+            let end = Vec2::from(trace.end);
             let start = view.screen(start.to_array());
             let end = view.screen(end.to_array());
+            if trace.wall {
+                c.rect(end.x, end.y, 5., 5., GOLD);
+                c.rect(end.x - 3., end.y - 4., 3., 3., WHITE);
+            }
             let d = end - start;
             let transform = c
                 .at((end.x + start.x) / 2., (end.y + start.y) / 2., 0.8)

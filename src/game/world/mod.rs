@@ -55,7 +55,7 @@ impl Wall {
         Self::new(SECTORS[sector][0] + x, SECTORS[sector][1] + y, hw, hh)
     }
 
-    fn intersects(&self, from: [f32; 2], to: [f32; 2], margin: f32) -> bool {
+    fn entry(&self, from: [f32; 2], to: [f32; 2], margin: f32) -> Option<f32> {
         let (mut enter, mut exit) = (0.0_f32, 1.0_f32);
         for axis in 0..2 {
             let delta = to[axis] - from[axis];
@@ -63,7 +63,7 @@ impl Wall {
             let extent = self.half[axis] + margin;
             if delta.abs() < f32::EPSILON {
                 if origin.abs() > extent {
-                    return false;
+                    return None;
                 }
                 continue;
             }
@@ -72,10 +72,10 @@ impl Wall {
             enter = enter.max(t1.min(t2));
             exit = exit.min(t1.max(t2));
             if enter > exit {
-                return false;
+                return None;
             }
         }
-        true
+        Some(enter)
     }
 }
 
@@ -144,7 +144,7 @@ fn walls_between(from: [f32; 2], to: [f32; 2], margin: f32) -> impl Iterator<Ite
 }
 
 fn corridor(from: [f32; 2], to: [f32; 2], margin: f32) -> bool {
-    walls_between(from, to, margin).all(|w| !w.intersects(from, to, margin))
+    walls_between(from, to, margin).all(|w| w.entry(from, to, margin).is_none())
 }
 
 pub fn clear(from: [f32; 2], to: [f32; 2]) -> bool {
@@ -271,4 +271,23 @@ impl FlowField {
             point
         }
     }
+}
+
+pub fn ray_distance(origin: [f32; 2], direction: [f32; 2], range: f32, margin: f32) -> f32 {
+    let mut distance = range;
+    for axis in 0..2 {
+        let speed = direction[axis];
+        if speed.abs() > f32::EPSILON {
+            let limit = (BOUNDS[axis] - margin) * speed.signum();
+            distance = distance.min(((limit - origin[axis]) / speed).max(0.));
+        }
+    }
+    let end = [
+        origin[0] + direction[0] * distance,
+        origin[1] + direction[1] * distance,
+    ];
+    let fraction = walls_between(origin, end, margin)
+        .filter_map(|wall| wall.entry(origin, end, margin))
+        .fold(1.0_f32, f32::min);
+    distance * fraction
 }

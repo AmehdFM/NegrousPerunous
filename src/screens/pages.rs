@@ -406,6 +406,7 @@ impl Layout<'_, '_, '_, '_> {
         }
         match tool {
             Tool::Field => {
+                self.button(30., 245., 56., "EQUIPO", Panel(Tool::Gear));
                 self.button(88., Y, 155., "CONSTRUIR", Panel(Tool::Build(0)));
                 self.button(236., Y, 124., "CAMBIAR", Switch);
                 let pending = !a.choices.is_empty();
@@ -414,6 +415,63 @@ impl Layout<'_, '_, '_, '_> {
                 }
                 let right = if pending { 660. } else { 828. };
                 self.contextual(a, data, 307., right);
+            }
+            Tool::Gear => {
+                self.button(66., Y, 110., "CERRAR", Panel(Tool::Field));
+                self.button(
+                    245.,
+                    Y,
+                    222.,
+                    &format!("Granada  ×{}", a.gear.grenades),
+                    Panel(Tool::Throw),
+                );
+                self.button(
+                    477.,
+                    Y,
+                    222.,
+                    &format!("Botiquín  ×{}", a.gear.medkits),
+                    Use(GearItem::Medkit),
+                );
+                self.button(
+                    709.,
+                    Y,
+                    222.,
+                    &format!("Placa  ×{}", a.gear.plates),
+                    Use(GearItem::Plate),
+                );
+            }
+            Tool::Throw => {
+                self.button(91., Y, 160., "CANCELAR", Panel(Tool::Field));
+                self.canvas
+                    .text(355., Y, "Apunta con el control derecho", 17., WHITE);
+                self.button(
+                    690.,
+                    Y,
+                    260.,
+                    &format!("LANZAR   ×{}", a.gear.grenades),
+                    Use(GearItem::Frag),
+                );
+                let view = View::follow(a.player);
+                let path = a.frag_path();
+                for &point in path.iter().step_by(3) {
+                    if view.visible(point, -3.) {
+                        let p = view.screen(point);
+                        self.canvas.rect(p.x, p.y, 5., 5., GOLD);
+                    }
+                }
+                if let Some(&end) = path.last() {
+                    let p = view.screen(end);
+                    let center = p.clamp(Vec2::new(74., 110.), Vec2::new(886., 430.));
+                    if view.visible(end, -14.) {
+                        for i in 0..12 {
+                            let dot = center
+                                + Vec2::from_angle(i as f32 * std::f32::consts::TAU / 12.) * 11.;
+                            self.canvas.rect(dot.x, dot.y, 4., 4., GOLD);
+                        }
+                    } else {
+                        self.canvas.text(center.x, center.y, "!", 22., GOLD);
+                    }
+                }
             }
             Tool::Build(index) => {
                 let total = data.constructions.len() + 1;

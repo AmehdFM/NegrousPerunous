@@ -1,5 +1,11 @@
 # Estado de la primera entrega
 
+## Prototipo 0.0.7
+
+- El agente de planificación registró las 17 áreas en [Mecánicas](MECHANICS.md). El de física implementó el M79 y la fragmentación. El de interfaz integró el acceso rápido. Coordinación integró rayos, existencias, efectos, controles de calidad y publicación.
+- Se verificaron 26 pruebas, incluidos el rebote, la coincidencia de la trayectoria prevista con la detonación, la colisión del M79 a alta velocidad, el daño por distancia y el consumo de objetos. En Linux se comprobó la previsualización y el uso de una placa durante una oleada.
+- Falta probar la interacción multitáctil en Android físico. El daño de explosiones afecta a enemigos. Los muros bloquean la onda. La cobertura por estructuras destructibles, los materiales y los demás arrojadizos quedan en el plan.
+
 ## Prototipo 0.0.6
 
 - [x] El agente de mapa amplió el complejo a 2520 × 1050 unidades, indexó los muros por sector y adaptó rutas, apariciones y construcción. El agente de arte preparó nueve suelos y el de efectos adaptó luces, partículas, defensas y estaciones a la cámara.

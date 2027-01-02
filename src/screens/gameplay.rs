@@ -57,6 +57,30 @@ impl Menu {
         cursor: Option<Vec2>,
     ) {
         self.message_seconds = (self.message_seconds - dt).max(0.);
+        let quick_action = if keys.just_pressed(KeyCode::KeyG) {
+            Some(if matches!(self.tool, Tool::Throw) {
+                Action::Use(GearItem::Frag)
+            } else {
+                Action::Panel(Tool::Throw)
+            })
+        } else if keys.just_pressed(KeyCode::KeyH) {
+            Some(Action::Use(GearItem::Medkit))
+        } else if keys.just_pressed(KeyCode::KeyV) {
+            Some(Action::Use(GearItem::Plate))
+        } else if keys.just_pressed(KeyCode::KeyB) {
+            Some(Action::Panel(
+                if matches!(self.tool, Tool::Gear | Tool::Throw) {
+                    Tool::Field
+                } else {
+                    Tool::Gear
+                },
+            ))
+        } else {
+            None
+        };
+        if let Some(action) = quick_action {
+            self.act(action);
+        }
         let arena = self.arena.as_mut().unwrap();
         let view = View::follow(arena.player);
         if (matches!(self.tool, Tool::Perks(_))
@@ -90,7 +114,7 @@ impl Menu {
         let settings = &self.draft.settings;
         self.gamepad.reset(dt, settings);
         for (start, point, touch) in fingers {
-            if start.y < 95. {
+            if start.y < 95. || (start.x < 60. && (215.0..275.0).contains(&start.y)) {
                 continue;
             }
             if start.y > 460. && (210.0..750.0).contains(&start.x) {
@@ -125,7 +149,11 @@ impl Menu {
         {
             aim = target - view.screen(arena.player);
         }
-        if self.draft.settings.aim_assist && aim.length() > 2. {
+        let preview = matches!(self.tool, Tool::Throw);
+        if aim.length() <= 2. {
+            self.wait_for_aim_release = false;
+        }
+        if !preview && self.draft.settings.aim_assist && aim.length() > 2. {
             let dir = aim.normalize();
             if let Some(delta) = arena
                 .enemies
@@ -143,7 +171,7 @@ impl Menu {
         let input = PlayerCommand {
             movement: (movement.clamp_length_max(1.) * invert).to_array(),
             aim: (aim.normalize_or_zero() * invert).to_array(),
-            fire: aim.length() > 2.,
+            fire: !preview && !self.wait_for_aim_release && aim.length() > 2.,
             reload,
         };
         self.elapsed += dt.min(0.2);
@@ -159,6 +187,9 @@ impl Menu {
             );
             arena.tick(catalog, input);
             let volume = self.draft.settings.effects_volume;
+            if arena.ordnance.blasts.iter().any(|blast| blast.age == 0) {
+                self.sound.play(Cue::Explosion, volume);
+            }
             let quality = self.draft.settings.graphics_quality;
             self.atmosphere.quality(quality);
             let reduced = self.draft.settings.reduced_effects || quality == 0;
@@ -382,6 +413,7 @@ pub(super) fn render(
             c.rect(q.x, q.y, 8. - i as f32, 6. - i as f32, GOLD);
         }
     }
+    crate::presentation::ordnance::draw(c, a, view, reduced);
     view.overlay(c, a);
     c.text(
         118.,
