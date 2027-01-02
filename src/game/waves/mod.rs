@@ -1,3 +1,6 @@
+mod settings;
+pub use settings::{Level, Modifier, Special};
+
 use super::{catalog::GameCatalog, models::Difficulty};
 
 pub const ACTIVE_LIMIT: usize = 25;
@@ -28,6 +31,7 @@ pub struct Spawn {
 #[derive(Debug, Clone)]
 pub struct WaveScheduler {
     roster: Vec<Spawn>,
+    cycle: Vec<usize>,
     boss: Option<Spawn>,
     remaining: usize,
     emitted: usize,
@@ -108,6 +112,7 @@ impl WaveScheduler {
             None
         };
         Ok(Self {
+            cycle: Special::for_wave(number).spawn_cycle(&roster),
             roster,
             boss,
             remaining: scaled(group_total, count) as usize,
@@ -117,8 +122,33 @@ impl WaveScheduler {
     }
 
     pub fn advance(&mut self, elapsed_ms: u32, active_count: usize) -> Vec<Spawn> {
+        self.emit(elapsed_ms, active_count, GROUP_LIMIT, SPAWN_INTERVAL_MS)
+    }
+
+    pub fn advance_adaptive(
+        &mut self,
+        elapsed_ms: u32,
+        active_count: usize,
+        health_fraction: f32,
+    ) -> Vec<Spawn> {
+        if health_fraction <= 0.3 || active_count >= 18 {
+            self.emit(elapsed_ms, active_count, 2, 1800)
+        } else if health_fraction >= 0.8 && active_count < 6 {
+            self.emit(elapsed_ms, active_count, GROUP_LIMIT, 900)
+        } else {
+            self.advance(elapsed_ms, active_count)
+        }
+    }
+
+    fn emit(
+        &mut self,
+        elapsed_ms: u32,
+        active_count: usize,
+        limit: usize,
+        interval_ms: u32,
+    ) -> Vec<Spawn> {
         self.wait_ms = self.wait_ms.saturating_sub(elapsed_ms);
-        let capacity = ACTIVE_LIMIT.saturating_sub(active_count).min(GROUP_LIMIT);
+        let capacity = ACTIVE_LIMIT.saturating_sub(active_count).min(limit);
         if self.wait_ms > 0 || capacity == 0 || (self.remaining == 0 && self.boss.is_none()) {
             return Vec::new();
         }
@@ -127,16 +157,12 @@ impl WaveScheduler {
             group.push(boss);
         }
         while group.len() < capacity && self.remaining > 0 {
-            let index = if self.emitted.is_multiple_of(2) || self.roster.len() == 1 {
-                0
-            } else {
-                1 + (self.emitted / 2) % (self.roster.len() - 1)
-            };
+            let index = self.cycle[self.emitted % self.cycle.len()];
             group.push(self.roster[index].clone());
             self.emitted += 1;
             self.remaining -= 1;
         }
-        self.wait_ms = SPAWN_INTERVAL_MS;
+        self.wait_ms = interval_ms;
         group
     }
 

@@ -1,5 +1,6 @@
 use super::*;
 use crate::game::session::{PlayerCommand, TICKS_PER_SECOND};
+use crate::game::waves::Special;
 
 #[derive(Default)]
 pub(super) struct GamepadHud {
@@ -417,6 +418,7 @@ pub(super) fn render(
     crate::presentation::status::draw(c, a, view, reduced);
     view.overlay(c, a);
     crate::presentation::status::hud(c, a);
+    wave_status(c, a);
     c.text(
         118.,
         18.,
@@ -438,13 +440,19 @@ pub(super) fn render(
         16.,
         MINT,
     );
+    let wave_name = match a.special {
+        Special::Regular => "Horda",
+        Special::Rush => "Asalto",
+        Special::Siege => "Asedio",
+        Special::Boss => "Jefe",
+    };
     let phase = if a.remaining_break_ticks > 0 {
         format!(
-            "Horda en {} s",
+            "{wave_name} en {} s",
             a.remaining_break_ticks.div_ceil(TICKS_PER_SECOND)
         )
     } else {
-        format!("{} en zona", a.enemies.len())
+        format!("{wave_name} · {}", a.enemies.len())
     };
     c.text(
         if settings.show_fps { 795. } else { 818. },
@@ -485,5 +493,37 @@ pub(super) fn render(
         },
         17.,
         MINT,
+    );
+}
+
+fn wave_status(c: &mut Canvas, a: &Arena) {
+    use crate::game::events::EventKind;
+    c.text(30., 294., level_name(a.level), 14., MINT);
+    match a.modifier {
+        Modifier::Standard => {}
+        Modifier::Frenzy => c.text(30., 311., "Frenesí", 12., GOLD),
+        Modifier::Scavenger => c.text(30., 311., "Carroñero", 11., GOLD),
+    }
+    let label = match a.event.kind {
+        EventKind::None => return,
+        EventKind::Overdrive => "Disparo acelerado",
+        EventKind::Salvage => "Doble chatarra por baja",
+        EventKind::HoldGround => "Reto · Evita el daño para ganar $500",
+    };
+    let seconds = a.event.remaining_seconds();
+    if seconds == 0 {
+        return;
+    }
+    let prefix = if a.remaining_break_ticks > 0 {
+        "Próximo · "
+    } else {
+        ""
+    };
+    c.text(
+        480.,
+        454.,
+        format!("{prefix}{label} · {seconds} s"),
+        15.,
+        GOLD,
     );
 }

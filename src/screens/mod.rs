@@ -1,5 +1,6 @@
 use crate::game::economy::{Station, StationAction};
 use crate::game::gear::Item as GearItem;
+use crate::game::waves::{Level, Modifier};
 use crate::integrations::audio::{Audio, Cue};
 use crate::{
     app::storage::{Request, Storage},
@@ -42,6 +43,8 @@ enum Action {
     Erase,
     Save,
     Setting(u8),
+    CycleLevel,
+    CycleModifier,
     Start(usize),
     Navigate(Page),
     Choose(usize),
@@ -77,6 +80,8 @@ pub struct Menu {
     previous_size: Vec2,
     arena: Option<Arena>,
     character: usize,
+    level: Level,
+    modifier: Modifier,
     elapsed: f32,
     dirty: bool,
 }
@@ -104,6 +109,8 @@ impl Menu {
             previous_size: Vec2::ZERO,
             arena: None,
             character: 0,
+            level: Level::Normal,
+            modifier: Modifier::Standard,
             elapsed: 0.,
             dirty: true,
         };
@@ -293,6 +300,8 @@ impl Menu {
                     _ => (),
                 }
             }
+            Action::CycleLevel => self.level = self.level.next(),
+            Action::CycleModifier => self.modifier = self.modifier.next(),
             Action::Start(i) => {
                 self.atmosphere = Default::default();
                 self.gamepad = Default::default();
@@ -300,7 +309,7 @@ impl Menu {
                 self.character = i;
                 self.elapsed = 0.;
                 let catalog = self.catalog.as_ref().unwrap();
-                let mut arena = Arena::new(catalog, i);
+                let mut arena = Arena::configured(catalog, i, self.level, self.modifier);
                 if let Some(progress) = self.draft.characters.get(&catalog.characters[i].id) {
                     arena.abilities = crate::game::abilities::AbilityKit::with_progress(
                         catalog,
@@ -398,4 +407,12 @@ pub fn update(
     };
     menu.draw(&mut canvas, &art);
     pool.finish(&mut commands);
+}
+
+fn level_name(level: Level) -> &'static str {
+    match level {
+        Level::Easy => "Fácil",
+        Level::Normal => "Normal",
+        Level::Hard => "Difícil",
+    }
 }

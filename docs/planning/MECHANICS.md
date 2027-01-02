@@ -2,7 +2,7 @@
 
 [Plan maestro](MASTER_PLAN.md) · [Estado de las entregas](PROGRESS.md) · [Diseño](../diseno.html)
 
-Esta lista parte de la versión 0.0.6 e incluye los avances hasta la 0.0.8. El coordinador las actualiza tras revisar la implementación y las pruebas. Una definición en el catálogo por sí sola no demuestra que una mecánica esté disponible en partida.
+Esta lista parte de la versión 0.0.6 e incluye los avances hasta la 0.0.9. El coordinador las actualiza tras revisar la implementación y las pruebas. Una definición en el catálogo por sí sola no demuestra que una mecánica esté disponible en partida.
 
 - **[x]** Implementada en el prototipo. Puede necesitar balance o validación física.
 - **[ ] Parcial** Hay una parte funcional o un contrato que falta integrar.
@@ -154,15 +154,15 @@ Mantener impacto instantáneo para las armas convencionales y simular el vuelo d
 - [x] Enemigos élite.
 - [x] Ataques especiales con aviso previo.
 - [x] Jefes con fases.
-- [ ] Parcial · Destrucción de defensas.
-- [ ] Selección dinámica de objetivos entre jugadores y estructuras.
-- [ ] Agresividad con reglas de adquisición, pérdida y cambio de objetivo.
-- [ ] Enemigos que prioricen estructuras.
+- [x] Destrucción de defensas.
+- [ ] Parcial · Selección entre superviviente y estructuras lista. Falta elegir entre compañeros en LAN.
+- [x] Agresividad con reglas de adquisición, pérdida y cambio de objetivo.
+- [x] Enemigos que prioricen estructuras.
 
 ### Ampliación · 0.0.9 y 0.0.11
 
-- [ ] Atracción por ruido y disparos.
-- [ ] Enemigos que apoyen a otros enemigos.
+- [x] Atracción por ruido y disparos.
+- [x] Enemigos que apoyen a otros enemigos.
 - [ ] Animaciones de aparición, ataque y muerte.
 - [ ] Variaciones individuales de comportamiento.
 
@@ -176,16 +176,16 @@ Mantener impacto instantáneo para las armas convencionales y simular el vuelo d
 - [x] Mutaciones cada tres oleadas.
 - [x] Límite de enemigos simultáneos.
 - [ ] Parcial · Dificultad según el número de jugadores.
-- [ ] Selector de dificultad.
-- [ ] Modificadores de partida acordados al iniciar.
-- [ ] Reglas de inicio, duración y fin de eventos de oleada.
+- [x] Selector de dificultad.
+- [x] Modificadores de partida acordados al iniciar.
+- [x] Reglas de inicio, duración y fin de eventos de oleada.
 
 ### Ampliación · 0.0.9
 
-- [ ] Oleadas especiales.
-- [ ] Eventos aleatorios.
-- [ ] Director de hordas adaptable.
-- [ ] Recompensas especiales por desafíos.
+- [x] Oleadas especiales.
+- [x] Eventos aleatorios.
+- [x] Director de hordas adaptable.
+- [x] Recompensas especiales por desafíos.
 
 ## 09 · Economía y botín
 

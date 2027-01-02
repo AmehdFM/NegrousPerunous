@@ -1,4 +1,5 @@
 mod damage;
+pub mod targeting;
 use super::status::{Effect, Source, Statuses};
 mod ballistics;
 pub mod ordnance;
@@ -9,9 +10,10 @@ pub mod loot;
 use super::{
     abilities::{AbilityKit, SkillAction},
     catalog::GameCatalog,
-    models::{Difficulty, WeaponDefinition},
+    events::{EventKind, WaveEvent},
+    models::WeaponDefinition,
     session::{PlayerCommand, TICKS_PER_SECOND},
-    waves::{Spawn, WaveScheduler},
+    waves::{Level, Modifier, Spawn, Special, WaveScheduler},
     world,
 };
 
@@ -98,6 +100,12 @@ pub struct Arena {
     pub enemies: Vec<Enemy>,
     pub acid: Vec<Acid>,
     pub wave: u32,
+    pub noise: targeting::Noise,
+    pub level: Level,
+    pub modifier: Modifier,
+    pub special: Special,
+    pub event: WaveEvent,
+    income_multiplier: f32,
     pub kills: u32,
     pub outcome: Option<bool>,
     pub remaining_break_ticks: u32,
@@ -149,6 +157,15 @@ fn move_along(position: &mut [f32; 2], direction: [f32; 2], distance: f32) {
 
 impl Arena {
     pub fn new(catalog: &GameCatalog, character: usize) -> Self {
+        Self::configured(catalog, character, Level::default(), Modifier::default())
+    }
+    pub fn configured(
+        catalog: &GameCatalog,
+        character: usize,
+        level: Level,
+        modifier: Modifier,
+    ) -> Self {
+        let difficulty = modifier.adjust(level.difficulty());
         let profile = catalog
             .characters
             .get(character)
@@ -173,6 +190,12 @@ impl Arena {
             enemies: Vec::new(),
             acid: Vec::new(),
             wave: 1,
+            level,
+            modifier,
+            special: Special::for_wave(1),
+            event: Default::default(),
+            noise: Default::default(),
+            income_multiplier: difficulty.income_multiplier,
             kills: 0,
             outcome: None,
             remaining_break_ticks: 10 * TICKS_PER_SECOND,
@@ -197,7 +220,7 @@ impl Arena {
             total_shots: 0,
             casualties: Vec::new(),
             navigation: Default::default(),
-            scheduler: WaveScheduler::new(1, catalog, Difficulty::default(), 1)
+            scheduler: WaveScheduler::new(1, catalog, difficulty, 1)
                 .expect("validated opening wave"),
             tick_number: 0,
             fire_ticks: 0,
@@ -275,6 +298,11 @@ impl Arena {
             self.spawn_group(elapsed);
         }
         self.tick_ordnance();
+        for blast in &self.ordnance.blasts {
+            if blast.age == 0 {
+                self.noise.emit(blast.position, 650.);
+            }
+        }
         if !self.statuses.disabled() {
             self.fire(&gun, input);
         }
@@ -294,16 +322,25 @@ impl Arena {
         }
         self.remove_dead(catalog);
         self.resolve_health();
-        if self.outcome.is_none()
-            && self.remaining_break_ticks == 0
-            && self.scheduler.complete(self.enemies.len())
-        {
-            self.finish_wave(catalog);
+        if self.outcome.is_none() && self.remaining_break_ticks == 0 {
+            let cleared = self.scheduler.complete(self.enemies.len());
+            let bonus = self.event.advance(cleared);
+            if bonus > 0 {
+                self.cash = self.cash.saturating_add(bonus);
+                self.loot.announce(format!("Desafío superado +$ {bonus}"));
+            }
+            if cleared {
+                self.finish_wave(catalog);
+            }
         }
     }
 
     fn spawn_group(&mut self, elapsed: u32) {
-        for spawn in self.scheduler.advance(elapsed, self.enemies.len()) {
+        for spawn in self.scheduler.advance_adaptive(
+            elapsed,
+            self.enemies.len(),
+            self.health as f32 / self.max_health as f32,
+        ) {
             let sector = world::sector_index(self.player);
             let (index, position) = (0..world::DOOR_OFFSETS.len())
                 .map(|step| (self.door + step) % world::DOOR_OFFSETS.len())
@@ -346,6 +383,12 @@ impl Arena {
             return;
         }
         self.fire_ticks = (60 * TICKS_PER_SECOND).div_ceil(u32::from(gun.rpm));
+        if !Self::melee(gun) {
+            self.noise.emit(self.player, 420.);
+            if self.event.kind == EventKind::Overdrive {
+                self.fire_ticks = (self.fire_ticks * 2).div_ceil(3);
+            }
+        }
         let offset = self.shot_offset(gun);
         self.flash_ticks = if Self::melee(gun) { 0 } else { 2 };
         if !self.loot.active("overload")
@@ -476,10 +519,10 @@ impl Arena {
             self.casualties.push(e.position);
             self.kills = self.kills.saturating_add(1);
             self.abilities.add_charge(if e.boss { 30 } else { 5 });
-            self.defenses.scrap = self
-                .defenses
-                .scrap
-                .saturating_add(self.perks.scrap(if e.boss { 15 } else { 1 }));
+            self.defenses.scrap = self.defenses.scrap.saturating_add(
+                self.perks.scrap(if e.boss { 15 } else { 1 })
+                    * (1 + u32::from(self.event.kind == EventKind::Salvage)),
+            );
             if rand::random::<f32>() < self.perks.recycle_chance() {
                 self.magazine = (self.magazine + 1).min(self.capacity);
             }
@@ -494,25 +537,31 @@ impl Arena {
             };
             let amount = reward.amount() + if e.elite.is_some() { 100 } else { 0 };
             self.cash = self.cash.saturating_add(
-                (1 + u32::from(self.loot.active("double_cash"))) * self.perks.kill_cash(amount),
+                (((1 + u32::from(self.loot.active("double_cash"))) * self.perks.kill_cash(amount))
+                    as f32
+                    * self.income_multiplier)
+                    .round() as u32,
             );
             false
         });
     }
 
     fn finish_wave(&mut self, catalog: &GameCatalog) {
-        self.cash = self
-            .cash
-            .saturating_add(if self.loot.active("double_cash") {
-                1000
+        self.cash = self.cash.saturating_add(
+            ((if self.loot.active("double_cash") {
+                1000.
             } else {
-                500
-            });
+                500.
+            }) * self.income_multiplier)
+                .round() as u32,
+        );
         if self.wave.is_multiple_of(3) && self.choices.is_empty() {
             self.choices = self.perks.choices(catalog, rand::random());
         }
         self.wave = self.wave.saturating_add(1);
-        let difficulty = Difficulty::default();
+        let difficulty = self.modifier.adjust(self.level.difficulty());
+        self.special = Special::for_wave(self.wave);
+        self.event = WaveEvent::for_wave(self.wave, rand::random());
         self.gear.restock(self.wave);
         self.remaining_break_ticks = u32::from(difficulty.break_seconds) * TICKS_PER_SECOND;
         self.scheduler =
@@ -534,87 +583,6 @@ impl Arena {
                 self.abilities.debuff_duration(3 * TICKS_PER_SECOND),
             );
         }
-    }
-
-    fn move_enemies(&mut self) {
-        self.navigation.refresh(self.player);
-        let mut pending = None;
-        for enemy in &mut self.enemies {
-            if enemy.statuses.disabled() {
-                continue;
-            }
-            let delta = displacement(enemy.position, self.player);
-            let distance = length(delta);
-            let contact = PLAYER_RADIUS + enemy.radius();
-            let special = enemy.special(self.player, distance, &mut self.defenses);
-            if special == Some(0) {
-                continue;
-            }
-            if special.is_none()
-                && matches!(enemy.id.as_str(), "spitter" | "abomination")
-                && world::clear(enemy.position, self.player)
-            {
-                enemy.spit_delay = enemy.spit_delay.saturating_sub(1);
-                if enemy.spit_delay == 0 && distance < 330.0 {
-                    self.acid
-                        .push(Acid::launch(enemy.position, self.player, enemy.damage));
-                    enemy.spit_delay = TICKS_PER_SECOND
-                        * if enemy.boss {
-                            4 - u32::from(enemy.phase())
-                        } else {
-                            4
-                        };
-                }
-                if !enemy.boss && (contact + 0.01..=200.).contains(&distance) {
-                    continue;
-                }
-            }
-            if special.is_none() && distance > contact + 0.01 {
-                let step = (enemy.speed_at(self.tick_number)
-                    * enemy.statuses.speed()
-                    * if self.loot.active("freeze") {
-                        0.25
-                    } else {
-                        1.0
-                    }
-                    / TICKS_PER_SECOND as f32)
-                    .min(distance - contact);
-                let waypoint = enemy
-                    .flank_target(self.player, distance)
-                    .unwrap_or_else(|| {
-                        self.navigation
-                            .waypoint(enemy.position, self.player, enemy.radius())
-                    });
-                let towards = displacement(enemy.position, waypoint);
-                move_along(
-                    &mut enemy.position,
-                    towards,
-                    step / length(towards).max(step),
-                );
-            } else if self.invulnerability_ticks == 0
-                && pending.is_none()
-                && rand::random::<f32>() >= self.perks.dodge_chance()
-            {
-                let effect = match enemy.id.as_str() {
-                    "crawler" => Some(Effect::Slow),
-                    "stalker" => Some(Effect::Bleed),
-                    "explosive" => Some(Effect::Burn),
-                    _ => None,
-                };
-                pending = Some((special.unwrap_or(enemy.damage), effect));
-            }
-        }
-        if let Some((amount, effect)) = pending
-            && self.receive(amount, Source::Claw, false)
-            && let Some(effect) = effect
-        {
-            self.statuses.apply(
-                effect,
-                Source::Claw,
-                self.abilities.debuff_duration(3 * TICKS_PER_SECOND),
-            );
-        }
-        separate_horde(&mut self.enemies, self.player);
     }
 }
 

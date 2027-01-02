@@ -243,9 +243,29 @@ impl Menu {
                 ui.back(Home);
             }
             Select => {
-                ui.canvas.banner(
-                    "SUPERVIVIENTES",
-                    "Práctica individual   /   Elige un personaje",
+                let (modifier, description) = match self.modifier {
+                    Modifier::Standard => {
+                        ("Estándar", "Elige un personaje o ajusta la partida abajo")
+                    }
+                    Modifier::Frenzy => ("Frenesí", "25 % más enemigos y 15 % más ingresos"),
+                    Modifier::Scavenger => {
+                        ("Carroñero", "25 % menos ingresos y 10 % menos vida enemiga")
+                    }
+                };
+                ui.canvas.banner("SUPERVIVIENTES", description);
+                ui.button(
+                    400.,
+                    484.,
+                    290.,
+                    &format!("Dificultad · {}", level_name(self.level)),
+                    CycleLevel,
+                );
+                ui.button(
+                    750.,
+                    484.,
+                    350.,
+                    &format!("Modificador · {modifier}"),
+                    CycleModifier,
                 );
                 for (i, character) in self.catalog.as_ref().unwrap().characters.iter().enumerate() {
                     let x = 180. + (i % 3) as f32 * 300.;

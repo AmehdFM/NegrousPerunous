@@ -78,3 +78,27 @@ fn explosive_locks_its_warning_and_can_be_evaded() {
     assert_eq!(moving.health, moving.max_health);
     assert!(arena.enemies.is_empty() && moving.enemies.is_empty());
 }
+
+#[test]
+fn special_waves_keep_their_composition_during_adaptive_refills() {
+    use negrous_perunous::game::waves::{Level, Modifier, Special};
+    let catalog = GameCatalog::load().unwrap();
+    let difficulty = Modifier::Frenzy.adjust(Level::Normal.difficulty());
+    assert_eq!(Special::for_wave(15), Special::Boss);
+    for (number, expected) in [
+        (12, ["walker", "armored", "walker", "spitter"]),
+        (21, ["walker", "runner", "crawler", "runner"]),
+    ] {
+        let mut wave = WaveScheduler::new(number, &catalog, difficulty, 1).unwrap();
+        let mut group = wave.advance_adaptive(0, 0, 0.2);
+        assert_eq!(group.len(), 2);
+        assert!(wave.advance_adaptive(1799, 0, 1.0).is_empty());
+        group.extend(wave.advance_adaptive(1, 18, 1.0));
+        assert_eq!(
+            group.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(),
+            expected
+        );
+        assert_eq!(wave.advance_adaptive(1800, 0, 1.0).len(), 4);
+        assert_eq!(wave.advance_adaptive(900, 0, 1.0).len(), 4);
+    }
+}

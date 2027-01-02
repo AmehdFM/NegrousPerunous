@@ -1,5 +1,11 @@
 # Estado de la primera entrega
 
+## Prototipo 0.0.9
+
+- La IA investiga disparos y explosiones durante dos segundos. El Coloso prioriza defensas accesibles y los Blindados aceleran un 15 % a aliados cercanos con línea de visión.
+- La selección ofrece tres dificultades y tres reglas de partida. Se incorporaron Asalto, Asedio, ritmo adaptativo y eventos en oleadas pares.
+- Pasaron 34 pruebas de lógica y Clippy. En Linux se verificó el inicio con Soldado, Difícil y Frenesí. Quedan la validación en Android físico y, para 0.0.14, la selección de objetivos entre varios jugadores.
+
 ## Prototipo 0.0.8
 
 - El agente de estados implementó siete efectos, pulsos, combinaciones y renovación. El de habilidades integró la nube, la limpieza, el dron y la torreta. El de presentación añadió las señales de estado y de invocación. Coordinación integró fuentes de daño, resistencias, defensas y ciclo de vida.

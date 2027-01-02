@@ -39,6 +39,9 @@ impl Arena {
         let damage = self
             .perks
             .incoming(damage, self.health <= self.max_health / 3);
+        if damage > 0 && self.remaining_break_ticks == 0 && self.event.interrupt_challenge() {
+            self.loot.announce("Desafío fallido".into());
+        }
         let absorbed = self.armor.min(damage);
         self.armor -= absorbed;
         self.health = self.health.saturating_sub(damage - absorbed);

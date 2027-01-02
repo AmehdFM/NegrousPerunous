@@ -3,6 +3,7 @@ pub mod arena;
 pub mod catalog;
 pub mod construction;
 pub mod economy;
+pub mod events;
 pub mod exploration;
 pub mod gear;
 pub mod models;

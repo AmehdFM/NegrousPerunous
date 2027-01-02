@@ -23,8 +23,8 @@ Coordinación controla contratos, dependencias, versiones, integración, pruebas
 
 ## 0.0.9 · IA y oleadas
 
-- [ ] IA en game/arena/enemies.rs. Elegir objetivos según amenaza, ruido y accesibilidad. Incluir estructuras y aliados.
-- [ ] Director en game/waves. Dificultad, eventos y oleadas especiales con límites simultáneos. Comprobar que ningún evento impide terminar la ronda.
+- [x] IA en game/arena/targeting.rs. Evaluar ruido, amenaza, estructuras accesibles y apoyo de blindados. La selección entre jugadores queda para 0.0.14.
+- [x] Director en game/waves. Dificultad, eventos y oleadas especiales con límites simultáneos. Comprobar que ningún evento impide terminar la ronda.
 
 ## 0.0.10 · Construcción y entorno
 

@@ -1,6 +1,8 @@
 # NegrousPerunous
 
-Juego de supervivencia cenital en Rust y Bevy. El prototipo 0.0.8 ofrece un perfil local, un catálogo navegable y supervivencia individual con oleadas infinitas.
+Juego de supervivencia cenital en Rust y Bevy. El prototipo 0.0.9 ofrece un perfil local, un catálogo navegable y supervivencia individual con oleadas infinitas.
+
+En la selección de personaje, pulsa Dificultad y Modificador para cambiar las reglas antes de entrar. Cada oleada par trae un evento de hasta 15 segundos. La cuenta atrás entre oleadas permite seguir jugando.
 
 [Plan previo a LAN](docs/planning/ROADMAP.md) · [Mecánicas](docs/planning/MECHANICS.md) · [Plan maestro](docs/planning/MASTER_PLAN.md) · [Estado y limitaciones](docs/planning/PROGRESS.md) · [Diseño](docs/diseno.html) · [Compilar Android](android/README.md)
 
