@@ -414,7 +414,9 @@ pub(super) fn render(
         }
     }
     crate::presentation::ordnance::draw(c, a, view, reduced);
+    crate::presentation::status::draw(c, a, view, reduced);
     view.overlay(c, a);
+    crate::presentation::status::hud(c, a);
     c.text(
         118.,
         18.,

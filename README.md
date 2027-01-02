@@ -1,6 +1,6 @@
 # NegrousPerunous
 
-Juego de supervivencia cenital en Rust y Bevy. El prototipo 0.0.7 ofrece un perfil local, un catálogo navegable y supervivencia individual con oleadas infinitas.
+Juego de supervivencia cenital en Rust y Bevy. El prototipo 0.0.8 ofrece un perfil local, un catálogo navegable y supervivencia individual con oleadas infinitas.
 
 [Plan previo a LAN](docs/planning/ROADMAP.md) · [Mecánicas](docs/planning/MECHANICS.md) · [Plan maestro](docs/planning/MASTER_PLAN.md) · [Estado y limitaciones](docs/planning/PROGRESS.md) · [Diseño](docs/diseno.html) · [Compilar Android](android/README.md)
 
@@ -19,6 +19,24 @@ La máquina III repone la reserva por $250. Los cartuchos verdes que dejan los e
 Pulsa Construir, usa las flechas y apunta hacia un espacio libre. El marco indica la posición que ocupará la defensa. Confirma pulsando su nombre. El mismo menú permite reparar el generador.
 
 Usa Esc o Pausa para detener el combate individual. Al morir se registran resultados. Salir descarta la sesión. El progreso de personaje permite gastar puntos en especializaciones.
+
+## Estados y habilidades
+
+A la derecha se muestran el efecto, los segundos restantes y las acumulaciones. Las marcas bajo cada enemigo indican hasta tres efectos simultáneos.
+
+| Efecto | Cómo aparece | Resultado |
+| --- | --- | --- |
+| Sangrado | Golpes cuerpo a cuerpo, críticos o acechadores | 5 PV por segundo y carga |
+| Quemadura | Cerca del centro de una explosión o por un explosivo | 6 PV por segundo y carga |
+| Veneno | Ácido, granada química o nube del Científico | 4 PV por segundo y carga |
+| Congelación | Potenciador de hielo | Inmoviliza dos segundos a los enemigos presentes que sean vulnerables |
+| Electrocución | Trampa eléctrica | Reduce la velocidad un 25 % y causa 3 PV por segundo y carga |
+| Aturdimiento | Embestida del Berserker | Interrumpe las acciones del enemigo durante medio segundo |
+| Ralentización | Reptante o nube del Científico | Reduce la velocidad un 40 % |
+
+Los efectos periódicos admiten hasta tres cargas. Reaplicarlos conserva el momento del siguiente pulso. El hielo y el fuego se anulan entre sí y la electrocución causa el doble de daño sobre objetivos congelados. Los jefes resisten congelación y aturdimiento, los escupidores son inmunes al veneno y el zombi blindado al sangrado.
+
+La curación del Médico limpia efectos negativos. El Ingeniero despliega una torreta fija durante 12 segundos y su definitiva activa un dron que lo sigue durante 20 segundos.
 
 ## Equipo rápido
 

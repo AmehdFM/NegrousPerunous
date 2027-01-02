@@ -1,3 +1,4 @@
+use super::status::{Effect, Source};
 use super::{arena::Enemy, models::ConstructionDefinition, session::TICKS_PER_SECOND, world};
 
 const GENERATOR_REPAIR_COST: u32 = 10;
@@ -60,13 +61,14 @@ impl Structure {
                     .filter(|(d, e)| *d <= 235. && world::clear(self.position, e.position))
                     .min_by(|a, b| a.0.total_cmp(&b.0))
                 {
-                    enemy.health = enemy.health.saturating_sub(32);
+                    enemy.inflict(32, Source::Trap);
                 }
             }
             "electric_trap" => {
                 for enemy in enemies {
                     if distance(self.position, enemy.position) <= self.radius() + enemy.radius() {
-                        enemy.health = enemy.health.saturating_sub(55);
+                        enemy.inflict(55, Source::Trap);
+                        enemy.afflict(Effect::Shock, Source::Trap, 2 * TICKS_PER_SECOND);
                     }
                 }
             }
@@ -205,7 +207,7 @@ impl Defenses {
                 if touching {
                     world::resolve(&mut enemy.position, radius);
                 }
-                if touching && strike {
+                if touching && strike && !enemy.statuses.disabled() {
                     structure.health = structure.health.saturating_sub(enemy.damage);
                     if structure.health == 0 {
                         break;

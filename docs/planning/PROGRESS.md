@@ -1,5 +1,11 @@
 # Estado de la primera entrega
 
+## Prototipo 0.0.8
+
+- El agente de estados implementó siete efectos, pulsos, combinaciones y renovación. El de habilidades integró la nube, la limpieza, el dron y la torreta. El de presentación añadió las señales de estado y de invocación. Coordinación integró fuentes de daño, resistencias, defensas y ciclo de vida.
+- Las pruebas cubren la cadencia tras reaplicar efectos, fuego y hielo, electrocución, armadura, Segunda oportunidad, propiedad y expiración de invocaciones. Se verificó en Linux el despliegue de la torreta y el desplazamiento del Ingeniero.
+- La sesión es individual. Las interacciones con compañeros y las sinergias de grupo se validarán en la fase cooperativa. Falta comprobar la legibilidad en pantalla física.
+
 ## Prototipo 0.0.7
 
 - El agente de planificación registró las 17 áreas en [Mecánicas](MECHANICS.md). El de física implementó el M79 y la fragmentación. El de interfaz integró el acceso rápido. Coordinación integró rayos, existencias, efectos, controles de calidad y publicación.

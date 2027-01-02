@@ -2,7 +2,7 @@
 
 [Plan maestro](MASTER_PLAN.md) · [Estado de las entregas](PROGRESS.md) · [Diseño](../diseno.html)
 
-Esta lista parte de la versión 0.0.6 e incluye los avances de la 0.0.7. El coordinador las actualiza tras revisar la implementación y las pruebas. Una definición en el catálogo por sí sola no demuestra que una mecánica esté disponible en partida.
+Esta lista parte de la versión 0.0.6 e incluye los avances hasta la 0.0.8. El coordinador las actualiza tras revisar la implementación y las pruebas. Una definición en el catálogo por sí sola no demuestra que una mecánica esté disponible en partida.
 
 - **[x]** Implementada en el prototipo. Puede necesitar balance o validación física.
 - **[ ] Parcial** Hay una parte funcional o un contrato que falta integrar.
@@ -108,20 +108,20 @@ Mantener impacto instantáneo para las armas convencionales y simular el vuelo d
 - [x] Daño crítico.
 - [x] Curación y regeneración.
 - [x] Invulnerabilidad temporal.
-- [ ] Parcial · Resistencias y reducción de daño.
-- [ ] Daño periódico con origen, intervalo y duración.
-- [ ] Acumulación, renovación y combinación de efectos.
-- [ ] Inmunidades específicas de cada tipo de entidad.
-- [ ] Ralentización.
-- [ ] Aturdimiento.
+- [x] Resistencias y reducción de daño.
+- [x] Daño periódico con origen, intervalo y duración.
+- [x] Acumulación, renovación y combinación de efectos.
+- [x] Inmunidades específicas de cada tipo de entidad.
+- [x] Ralentización.
+- [x] Aturdimiento.
 
 ### Ampliación · 0.0.8
 
-- [ ] Sangrado.
-- [ ] Quemaduras.
-- [ ] Envenenamiento.
-- [ ] Congelación.
-- [ ] Electrocución.
+- [x] Sangrado.
+- [x] Quemaduras.
+- [x] Envenenamiento.
+- [x] Congelación.
+- [x] Electrocución.
 
 ## 06 · Personajes y habilidades
 
@@ -133,12 +133,13 @@ Mantener impacto instantáneo para las armas convencionales y simular el vuelo d
 - [x] Progresión permanente.
 - [x] Árboles de habilidades.
 - [ ] Parcial · Habilidades que afectan a aliados, con validación del objetivo y el alcance.
-- [ ] Invocaciones y entidades controladas con propietario y ciclo de vida.
+- [x] Invocaciones y entidades controladas con propietario y ciclo de vida.
 
 ### Ampliación · 0.0.8 y 0.0.11
 
 - [ ] Parcial · Efectos visuales específicos de cada habilidad.
-- [ ] Auras de beneficio o perjuicio.
+- [x] Aura de perjuicio del Científico.
+- [ ] Auras de beneficio para aliados.
 - [ ] Sinergias entre personajes.
 - [ ] Animaciones específicas de habilidades.
 

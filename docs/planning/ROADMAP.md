@@ -17,8 +17,9 @@ Coordinación controla contratos, dependencias, versiones, integración, pruebas
 
 ## 0.0.8 · Salud y habilidades
 
-- [ ] Lógica en game/abilities y game/arena. Centralizar origen del daño, duración, acumulación, inmunidad y limpieza de estados. Conectar habilidades, auras e invocaciones.
-- [ ] Presentación en presentation y screens. Distinguir estados por icono y duración. Verificar expiración, muerte y reinicio sin efectos residuales.
+- [x] Lógica en game/abilities y game/arena. Centralizar origen del daño, duración, acumulación, inmunidad y limpieza de estados. Conectar habilidades, auras e invocaciones.
+- [x] Presentación en presentation y screens. Distinguir estados por color, texto y duración. Verificar expiración y limpieza al reanimar.
+- [ ] Validar legibilidad y rendimiento con estados simultáneos en Android físico.
 
 ## 0.0.9 · IA y oleadas
 

@@ -9,5 +9,6 @@ pub mod models;
 pub mod mutations;
 pub mod progression;
 pub mod session;
+pub mod status;
 pub mod waves;
 pub mod world;

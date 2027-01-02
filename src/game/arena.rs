@@ -1,5 +1,8 @@
+mod damage;
+use super::status::{Effect, Source, Statuses};
 mod ballistics;
 pub mod ordnance;
+pub mod skills;
 pub use ballistics::Impact;
 mod loadout;
 pub mod loot;
@@ -111,7 +114,10 @@ pub struct Arena {
     pub flash_ticks: u32,
     pub cash: u32,
     pub abilities: AbilityKit,
-    turret: [f32; 2],
+    pub player_id: super::session::PlayerId,
+    pub summons: Vec<skills::Summon>,
+    pub statuses: Statuses,
+    pub last_damage: Option<Source>,
     pub(crate) capacity: u16,
     pub total_shots: u32,
     pub casualties: Vec<[f32; 2]>,
@@ -183,7 +189,10 @@ impl Arena {
             flash_ticks: 0,
             cash: 1500,
             abilities: AbilityKit::new(catalog, &profile.id).expect("validated character"),
-            turret: [0.0, 0.0],
+            player_id: 1,
+            summons: Vec::new(),
+            statuses: Statuses::default(),
+            last_damage: None,
             capacity: gun.magazine,
             total_shots: 0,
             casualties: Vec::new(),
@@ -213,90 +222,6 @@ impl Arena {
         }
     }
 
-    fn perform(&mut self, action: SkillAction) {
-        match action {
-            SkillAction::InstantReload | SkillAction::InfiniteAmmo => {
-                self.magazine = self.capacity;
-                self.reload_ticks = 0;
-            }
-            SkillAction::AreaHeal => self.health = self.max_health.min(self.health + 50),
-            SkillAction::MassRevive => {
-                self.health = self.max_health;
-                self.invulnerability_ticks = 2 * TICKS_PER_SECOND;
-            }
-            SkillAction::Dash => {
-                for _ in 0..25 {
-                    move_along(&mut self.player, self.aim, 5.);
-                    limit_position(&mut self.player, PLAYER_RADIUS);
-                    self.defenses.resolve_player(&mut self.player);
-                    world::resolve(&mut self.player, PLAYER_RADIUS);
-                }
-                self.invulnerability_ticks = TICKS_PER_SECOND / 2;
-                self.area_damage(self.player, 65.0, 120);
-            }
-            SkillAction::ChemicalGrenade => {
-                let mut center = self.player;
-                for _ in 0..26 {
-                    let mut next = center;
-                    move_along(&mut next, self.aim, 5.);
-                    if !world::clear(center, next) {
-                        break;
-                    }
-                    center = next;
-                }
-                limit_position(&mut center, 0.);
-                self.area_damage(center, 125., 240);
-            }
-            SkillAction::AutoTurret => self.turret = self.player,
-            SkillAction::CombatDrone
-            | SkillAction::MarkTargets
-            | SkillAction::InfectionCloud
-            | SkillAction::Fury
-            | SkillAction::PiercingShots => {}
-        }
-    }
-
-    fn area_damage(&mut self, origin: [f32; 2], radius: f32, damage: u32) {
-        for enemy in &mut self.enemies {
-            if length(displacement(origin, enemy.position)) <= radius
-                && world::clear(origin, enemy.position)
-            {
-                enemy.health = enemy.health.saturating_sub(damage);
-            }
-        }
-    }
-
-    fn tick_skills(&mut self, elapsed: u32) {
-        let recovered = self.abilities.tick(elapsed);
-        self.abilities
-            .advance_cooldown(elapsed * 1000 / self.perks.cooldown_ms(1000).max(1) - elapsed);
-        self.health = self.max_health.min(self.health + recovered);
-        if !self.tick_number.is_multiple_of(6) {
-            return;
-        }
-        if self.abilities.running(SkillAction::InfectionCloud) {
-            self.area_damage(self.player, 130., 50)
-        }
-        for (ability, origin) in [
-            (SkillAction::AutoTurret, self.turret),
-            (SkillAction::CombatDrone, self.player),
-        ] {
-            if self.abilities.running(ability)
-                && let Some(enemy) = self
-                    .enemies
-                    .iter_mut()
-                    .filter(|e| e.health > 0 && world::clear(origin, e.position))
-                    .min_by(|a, b| {
-                        length(displacement(origin, a.position))
-                            .total_cmp(&length(displacement(origin, b.position)))
-                    })
-                && length(displacement(origin, enemy.position)) <= 300.0
-            {
-                enemy.health = enemy.health.saturating_sub(65);
-            }
-        }
-    }
-
     pub fn tick(&mut self, catalog: &GameCatalog, input: PlayerCommand) {
         if self.outcome.is_some() {
             return;
@@ -317,12 +242,18 @@ impl Arena {
         self.tick_number = self.tick_number.wrapping_add(1);
         self.invulnerability_ticks = self.invulnerability_ticks.saturating_sub(1);
         self.flash_ticks = self.flash_ticks.saturating_sub(1);
+        let health_before = self.health;
+        self.tick_statuses();
+        self.resolve_health();
+        if self.outcome.is_some() {
+            return;
+        }
         let movement = length(input.movement);
         if movement.is_finite() && movement > 0.0 {
             move_along(
                 &mut self.player,
                 input.movement,
-                self.perks.speed(PLAYER_SPEED) * gun.mobility
+                self.perks.speed(PLAYER_SPEED) * self.statuses.speed() * gun.mobility
                     / TICKS_PER_SECOND as f32
                     / movement.max(1.0),
             );
@@ -344,9 +275,11 @@ impl Arena {
             self.spawn_group(elapsed);
         }
         self.tick_ordnance();
-        self.fire(&gun, input);
+        if !self.statuses.disabled() {
+            self.fire(&gun, input);
+        }
         self.defenses.tick(&mut self.enemies);
-        let health_before = self.health;
+
         self.remove_dead(catalog);
         self.move_enemies();
         self.tick_acid();
@@ -359,14 +292,12 @@ impl Arena {
             self.health =
                 (self.health + self.perks.regen_per_second(self.unhurt_ms)).min(self.max_health);
         }
-        if self.health == 0 && self.perks.consume_second_chance() {
-            self.health = self.max_health.div_ceil(2);
-            self.invulnerability_ticks = TICKS_PER_SECOND * 3;
-        }
         self.remove_dead(catalog);
-        if self.health == 0 {
-            self.outcome = Some(false);
-        } else if self.remaining_break_ticks == 0 && self.scheduler.complete(self.enemies.len()) {
+        self.resolve_health();
+        if self.outcome.is_none()
+            && self.remaining_break_ticks == 0
+            && self.scheduler.complete(self.enemies.len())
+        {
             self.finish_wave(catalog);
         }
     }
@@ -516,15 +447,17 @@ impl Arena {
                 } else {
                     damage
                 };
-                let before = e.health;
-                let dealt = self.perks.damage(base, gun, critical, low).min(e.health);
-                e.health = if self.loot.active("extermination") && !e.boss {
-                    0
+                let amount = if self.loot.active("extermination") && !e.boss {
+                    e.health
                 } else {
-                    e.health - dealt
+                    self.perks.damage(base, gun, critical, low)
                 };
+                let dealt = e.inflict(amount, Source::Weapon);
+                if Self::melee(gun) || critical {
+                    e.afflict(Effect::Bleed, Source::Weapon, 3 * TICKS_PER_SECOND);
+                }
                 e.critical_kill = critical && e.health == 0;
-                ballistics::record(&mut self.impacts, e.position, before - e.health, critical);
+                ballistics::record(&mut self.impacts, e.position, dealt, critical);
                 healed += self.perks.leech(dealt);
                 if Self::melee(gun) && e.health == 0 {
                     healed += self.abilities.melee_kill_heal();
@@ -594,21 +527,22 @@ impl Arena {
             .max()
             .unwrap_or(0);
         self.acid.retain(|acid| acid.life_ticks > 0);
-        if self.invulnerability_ticks == 0 && damage > 0 {
-            let reduced = self.abilities.debuff_duration(damage);
-            let reduced = self
-                .perks
-                .incoming(reduced, self.health <= self.max_health / 3);
-            let absorbed = reduced.min(self.armor);
-            self.armor -= absorbed;
-            self.health = self.health.saturating_sub(reduced - absorbed);
-            self.invulnerability_ticks = TICKS_PER_SECOND / 2;
+        if self.receive(damage, Source::Acid, false) {
+            self.statuses.apply(
+                Effect::Poison,
+                Source::Acid,
+                self.abilities.debuff_duration(3 * TICKS_PER_SECOND),
+            );
         }
     }
 
     fn move_enemies(&mut self) {
         self.navigation.refresh(self.player);
+        let mut pending = None;
         for enemy in &mut self.enemies {
+            if enemy.statuses.disabled() {
+                continue;
+            }
             let delta = displacement(enemy.position, self.player);
             let distance = length(delta);
             let contact = PLAYER_RADIUS + enemy.radius();
@@ -637,6 +571,7 @@ impl Arena {
             }
             if special.is_none() && distance > contact + 0.01 {
                 let step = (enemy.speed_at(self.tick_number)
+                    * enemy.statuses.speed()
                     * if self.loot.active("freeze") {
                         0.25
                     } else {
@@ -656,24 +591,28 @@ impl Arena {
                     towards,
                     step / length(towards).max(step),
                 );
-            } else if self.invulnerability_ticks == 0 {
-                let damage = special.unwrap_or(enemy.damage);
-                let damage = if self.abilities.running(SkillAction::Fury) {
-                    damage.div_ceil(2)
-                } else {
-                    damage
+            } else if self.invulnerability_ticks == 0
+                && pending.is_none()
+                && rand::random::<f32>() >= self.perks.dodge_chance()
+            {
+                let effect = match enemy.id.as_str() {
+                    "crawler" => Some(Effect::Slow),
+                    "stalker" => Some(Effect::Bleed),
+                    "explosive" => Some(Effect::Burn),
+                    _ => None,
                 };
-                let damage = if rand::random::<f32>() < self.perks.dodge_chance() {
-                    0
-                } else {
-                    self.perks
-                        .incoming(damage, self.health <= self.max_health / 3)
-                };
-                let absorbed = damage.min(self.armor);
-                self.armor -= absorbed;
-                self.health = self.health.saturating_sub(damage - absorbed);
-                self.invulnerability_ticks = TICKS_PER_SECOND / 2;
+                pending = Some((special.unwrap_or(enemy.damage), effect));
             }
+        }
+        if let Some((amount, effect)) = pending
+            && self.receive(amount, Source::Claw, false)
+            && let Some(effect) = effect
+        {
+            self.statuses.apply(
+                effect,
+                Source::Claw,
+                self.abilities.debuff_duration(3 * TICKS_PER_SECOND),
+            );
         }
         separate_horde(&mut self.enemies, self.player);
     }

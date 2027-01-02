@@ -1,4 +1,5 @@
 use super::{Arena, Enemy, TICKS_PER_SECOND, ballistics, displacement, length, move_along, world};
+use super::{Effect, Source};
 
 const FRAG_FUSE: u32 = TICKS_PER_SECOND * 3 / 2;
 const SHELL_RADIUS: f32 = 2.;
@@ -189,7 +190,10 @@ impl Arena {
                 } else {
                     amount.min(enemy.health)
                 };
-                enemy.health -= dealt;
+                enemy.inflict(dealt, Source::Blast);
+                if strength > 0.5 {
+                    enemy.afflict(Effect::Burn, Source::Blast, 3 * TICKS_PER_SECOND);
+                }
                 enemy.critical_kill = round.critical && enemy.health == 0;
                 ballistics::record(&mut self.impacts, enemy.position, dealt, round.critical);
                 healed = healed.saturating_add(self.perks.leech(dealt));

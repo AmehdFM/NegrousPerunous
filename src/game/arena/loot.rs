@@ -104,11 +104,19 @@ impl Arena {
                     self.magazine = self.capacity;
                     self.reload_ticks = 0;
                 }
-                "heal" => self.health = self.max_health,
+                "heal" => {
+                    self.health = self.max_health;
+                    self.statuses.clear();
+                }
+                "freeze" => {
+                    for enemy in &mut self.enemies {
+                        enemy.afflict(Effect::Freeze, Source::Pickup, 2 * TICKS_PER_SECOND);
+                    }
+                }
                 "purge" => {
                     for enemy in &mut self.enemies {
                         if !enemy.boss {
-                            enemy.health = 0;
+                            enemy.inflict(enemy.health, Source::Pickup);
                         }
                     }
                 }

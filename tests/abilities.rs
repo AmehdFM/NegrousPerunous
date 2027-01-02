@@ -51,3 +51,53 @@ fn healing_and_revival_obey_range_and_downed_state() {
     assert!(SkillAction::AreaHeal.affect_ally(&mut ally, 20.0));
     assert_eq!(ally.health.current, 85);
 }
+
+#[test]
+fn engineer_summons_follow_their_own_lifetimes_and_medic_cleanses() {
+    use negrous_perunous::game::{
+        arena::Arena,
+        session::{PlayerCommand, TICKS_PER_SECOND},
+        status::{Effect, Source},
+    };
+    let catalog = GameCatalog::load().unwrap();
+    let character = |id: &str| {
+        catalog
+            .characters
+            .iter()
+            .position(|profile| profile.id == id)
+            .unwrap()
+    };
+    let mut arena = Arena::new(&catalog, character("engineer"));
+    arena.remaining_break_ticks = 25 * TICKS_PER_SECOND;
+    arena.active();
+    arena.abilities.add_charge(100);
+    arena.ultimate();
+    assert_eq!(arena.summons.len(), 2);
+    assert!(
+        arena
+            .summons
+            .iter()
+            .all(|unit| unit.owner == arena.player_id)
+    );
+    arena.player = [42., 0.];
+    for _ in 0..12 * TICKS_PER_SECOND - 1 {
+        arena.tick(&catalog, PlayerCommand::default());
+    }
+    assert_eq!(arena.summons[0].position, [0., 0.]);
+    assert_eq!(arena.summons[1].position, arena.player);
+    arena.tick(&catalog, PlayerCommand::default());
+    assert_eq!(arena.summons.len(), 1);
+    assert_eq!(arena.summons[0].action, SkillAction::CombatDrone);
+    for _ in 0..8 * TICKS_PER_SECOND {
+        arena.tick(&catalog, PlayerCommand::default());
+    }
+    assert!(arena.summons.is_empty());
+    let mut medic = Arena::new(&catalog, character("medic"));
+    medic
+        .statuses
+        .apply(Effect::Poison, Source::Acid, 3 * TICKS_PER_SECOND);
+    medic.health -= 60;
+    medic.active();
+    assert_eq!(medic.health, medic.max_health - 10);
+    assert!(!medic.statuses.active(Effect::Poison));
+}
