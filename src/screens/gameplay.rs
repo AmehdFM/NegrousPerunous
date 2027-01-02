@@ -1,8 +1,49 @@
 use super::*;
 use crate::game::session::{PlayerCommand, TICKS_PER_SECOND};
 
-const WALK: Vec2 = Vec2::new(135., 414.);
-const FIRE: Vec2 = Vec2::new(825., 414.);
+#[derive(Default)]
+pub(super) struct GamepadHud {
+    origins: [Vec2; 2],
+    displacement: [Vec2; 2],
+    radius: f32,
+    frames: u32,
+    elapsed: f32,
+    fps: u32,
+}
+
+impl GamepadHud {
+    fn reset(&mut self, dt: f32, settings: &PlayerSettings) {
+        self.elapsed += dt;
+        self.frames += 1;
+        if self.elapsed >= 0.5 {
+            self.fps = (self.frames as f32 / self.elapsed).round() as u32;
+            self.elapsed = 0.;
+            self.frames = 0;
+        }
+        self.radius = 51. * settings.joystick_size as f32 / 100.;
+        let inset = 96. + 39. * settings.joystick_position as f32;
+        self.origins = [Vec2::new(inset, 414.), Vec2::new(960. - inset, 414.)];
+        self.displacement = [Vec2::ZERO; 2];
+    }
+
+    pub(super) fn draw(&self, c: &mut Canvas, settings: &PlayerSettings) {
+        for (index, name) in ["MOVER", "DISPARAR"].into_iter().enumerate() {
+            let pos = self.origins[index];
+            for i in 0..20 {
+                let q =
+                    pos + Vec2::from_angle(i as f32 * std::f32::consts::TAU / 20.) * self.radius;
+                c.rect(q.x, q.y, 5., 5., MINT);
+            }
+            let thumb = pos + self.displacement[index] * self.radius;
+            c.rect(thumb.x, thumb.y, 12., 12., MINT);
+            c.text(pos.x, pos.y + self.radius + 18., name, 15., MUTED);
+        }
+        if settings.show_fps && self.fps > 0 {
+            c.text(918., 18., format!("{} FPS", self.fps), 14., MINT);
+        }
+    }
+}
+
 fn screen([x, y]: [f32; 2]) -> Vec2 {
     Vec2::new(480. + x, 270. - y)
 }
@@ -15,7 +56,7 @@ impl Menu {
     pub(super) fn play(
         &mut self,
         dt: f32,
-        fingers: impl Iterator<Item = Vec2>,
+        fingers: impl Iterator<Item = (Vec2, Vec2, bool)>,
         keys: &ButtonInput<KeyCode>,
         cursor: Option<Vec2>,
     ) {
@@ -49,22 +90,35 @@ impl Menu {
             arena.ultimate();
         }
         let mut reload = keys.pressed(KeyCode::KeyR);
-        for point in fingers {
-            if point.y < 95. {
+        let settings = &self.draft.settings;
+        self.gamepad.reset(dt, settings);
+        for (start, point, touch) in fingers {
+            if start.y < 95. {
                 continue;
             }
-            if point.y > 460.
-                && (210.0..750.0).contains(&point.x)
-                && !(375.0..585.0).contains(&point.x)
+            if start.y > 460. && (210.0..750.0).contains(&start.x) {
+                if (375.0..585.0).contains(&start.x) {
+                    reload = true;
+                }
+                continue;
+            }
+            let side = usize::from(start.x > 480.);
+            let origin = &mut self.gamepad.origins[side];
+            let dynamic = touch && settings.dynamic_joysticks;
+            if (dynamic && start.y >= 294. && (start.x - 480.).abs() > 185.)
+                || (!dynamic && start.distance(*origin) < self.gamepad.radius + 78.)
             {
-                continue;
-            }
-            if point.distance(WALK) < 135. {
-                movement = (point - WALK) / 55.;
-            } else if point.distance(FIRE) < 130. {
-                aim = point - FIRE;
-            } else if point.y > 460. && (375.0..585.0).contains(&point.x) {
-                reload = true;
+                if dynamic {
+                    *origin = start;
+                }
+                let raw = (point - *origin) * (settings.sensitivity as f32 / 100.);
+                let stick = (raw / self.gamepad.radius).clamp_length_max(1.);
+                self.gamepad.displacement[side] = stick;
+                if side == 0 {
+                    movement = stick;
+                } else if raw.length() > 5. {
+                    aim = raw;
+                }
             } else {
                 aim = point - screen(arena.player);
             }
@@ -107,10 +161,12 @@ impl Menu {
             );
             arena.tick(catalog, input);
             let volume = self.draft.settings.effects_volume;
-            let reduced = self.draft.settings.reduced_effects;
+            let quality = self.draft.settings.graphics_quality;
+            self.atmosphere.quality(quality);
+            let reduced = self.draft.settings.reduced_effects || quality == 0;
             self.atmosphere.step(reduced, before.4 != arena.player);
             if arena.total_shots != before.0 {
-                self.sound.play(Cue::Shot, volume);
+                self.sound.play(Cue::shot(&arena.last_weapon_id), volume);
                 if !reduced {
                     self.atmosphere.shot(arena);
                 }
@@ -123,6 +179,9 @@ impl Menu {
                 self.sound.play(Cue::Reload, volume);
             }
             if !reduced {
+                for hit in arena.impacts.iter().filter(|h| h.age == 0) {
+                    self.atmosphere.impact(hit.position);
+                }
                 for &pos in &arena.casualties {
                     self.atmosphere.impact(pos);
                 }
@@ -156,9 +215,10 @@ pub(super) fn render(
     art: &art::Art,
     a: &Arena,
     character: usize,
-    reduced: bool,
+    settings: &PlayerSettings,
     fx: &atmosphere::Atmosphere,
 ) {
+    let reduced = settings.reduced_effects || settings.graphics_quality == 0;
     c.image(480., 270., 840., 350., art.floor.clone(), -3.);
     defenses::draw(c, &a.defenses);
     defenses::stations(c, a, fx.time, reduced);
@@ -225,8 +285,37 @@ pub(super) fn render(
         } else {
             c.rect(q.x, q.y, width, width, 0xbf5750);
         }
+        if let Some(warning) = &e.warning {
+            let center = screen(warning.center);
+            let color = if warning.ticks < 9 {
+                0xff3d30
+            } else {
+                0xff9929
+            };
+            for i in 0..24 {
+                let point = center
+                    + Vec2::from_angle(i as f32 * std::f32::consts::TAU / 24.) * warning.radius;
+                c.rect(point.x, point.y, 5., 4., color);
+            }
+            c.text(center.x, center.y, "!", 23., color);
+        }
+        if let Some(elite) = &e.elite {
+            c.text(
+                q.x,
+                q.y - width / 2. - 5.,
+                elite.label(),
+                13.,
+                elite.color(),
+            );
+        }
         if e.boss {
-            c.text(q.x, q.y - width / 2., e.health, 15., GOLD);
+            c.text(
+                q.x,
+                q.y - width / 2.,
+                format!("F{} · {}", e.phase(), e.health),
+                15.,
+                GOLD,
+            );
         }
     }
     c.image(
@@ -241,6 +330,39 @@ pub(super) fn render(
         art.characters[character].clone(),
         1.,
     );
+    for hit in &a.impacts {
+        let point = screen(hit.position);
+        if hit.critical && hit.age < 6 {
+            for sign in [-1., 1.] {
+                c.rect(point.x + sign * 14., point.y, 6., 3., GOLD);
+                c.rect(point.x, point.y + sign * 14., 3., 6., GOLD);
+            }
+        }
+        if settings.damage_numbers {
+            let y = point.y - 20. - if reduced { 0. } else { hit.age as f32 * 1.8 };
+            let label = if hit.critical {
+                format!("{}!", hit.damage)
+            } else {
+                hit.damage.to_string()
+            };
+            let size = if hit.critical { 20. } else { 15. };
+            c.text(point.x + 1., y + 1., &label, size, 0x090d12);
+            c.text(
+                point.x,
+                y,
+                label,
+                size,
+                if hit.critical { GOLD } else { WHITE },
+            );
+        }
+    }
+    if a.reload_ticks > 0 {
+        let width = 42. * (1. - a.reload_ticks as f32 / a.reload_duration.max(1) as f32);
+        c.rect(p.x, p.y + 24., 46., 7., 0x09151a);
+        if width > 0. {
+            c.rect(p.x - 21. + width / 2., p.y + 24., width, 3., MINT);
+        }
+    }
     if a.flash_ticks > 0 && !reduced {
         for i in 0..6 {
             let q = p + Vec2::new(a.aim[0], -a.aim[1]) * (22. + i as f32 * 9.);
@@ -276,14 +398,13 @@ pub(super) fn render(
     } else {
         format!("{} en zona", a.enemies.len())
     };
-    c.text(818., 18., phase, 17., GOLD);
-    for (pos, name) in [(WALK, "MOVER"), (FIRE, "DISPARAR")] {
-        for i in 0..20 {
-            let q = pos + Vec2::from_angle(i as f32 * std::f32::consts::TAU / 20.) * 51.;
-            c.rect(q.x, q.y, 5., 5., MINT);
-        }
-        c.text(pos.x, 492., name, 17., MUTED);
-    }
+    c.text(
+        if settings.show_fps { 795. } else { 818. },
+        18.,
+        phase,
+        17.,
+        GOLD,
+    );
     let current = &a.loadout[a.slot];
     let label = if a.magazine == 0
         && current.reserve == 0

@@ -181,11 +181,30 @@ impl Menu {
                     format!("Ayuda de apuntado   {}", toggle(s.aim_assist)),
                     format!("Reducir efectos   {}", toggle(s.reduced_effects)),
                     format!("Objetivo   {} FPS", s.target_fps),
+                    format!(
+                        "Calidad   {}",
+                        ["Baja", "Media", "Alta", "Ultra"][s.graphics_quality as usize]
+                    ),
+                    format!("Daño flotante   {}", toggle(s.damage_numbers)),
+                    format!("Mostrar FPS   {}", toggle(s.show_fps)),
+                    format!("Joysticks dinámicos   {}", toggle(s.dynamic_joysticks)),
+                    format!("Tamaño   {} %", s.joystick_size),
+                    format!(
+                        "Posición   {}",
+                        ["Exterior", "Centro", "Interior"][s.joystick_position as usize]
+                    ),
+                    format!("Sensibilidad   {} %", s.sensitivity),
                 ]
                 .iter()
                 .enumerate()
                 {
-                    ui.button(480., 147. + 64. * i as f32, 480., label, Setting(i as u8));
+                    ui.button(
+                        253. + 454. * (i % 2) as f32,
+                        136. + 57. * (i / 2) as f32,
+                        438.,
+                        label,
+                        Setting(i as u8),
+                    );
                 }
                 ui.back(Home);
                 ui.button(800., 484., 228., "GUARDAR", Save);
@@ -302,9 +321,10 @@ impl Menu {
                     art,
                     self.arena.as_ref().unwrap(),
                     self.character,
-                    p.settings.reduced_effects,
+                    &p.settings,
                     &self.atmosphere,
                 );
+                self.gamepad.draw(ui.canvas, &p.settings);
                 let kit = &self.arena.as_ref().unwrap().abilities;
                 ui.button(
                     280.,
@@ -417,7 +437,16 @@ impl Layout<'_, '_, '_, '_> {
                         }
                     }
                 } else {
-                    self.button(478., Y, 530., "Reparar generador   ·   10 chatarra", Repair);
+                    self.button(
+                        478.,
+                        Y,
+                        530.,
+                        &format!(
+                            "Reparar generador   ·   {} chatarra",
+                            a.generator_repair_cost()
+                        ),
+                        Repair,
+                    );
                 }
             }
             Tool::Perks(index) => {

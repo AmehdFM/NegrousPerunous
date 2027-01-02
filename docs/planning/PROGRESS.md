@@ -1,5 +1,13 @@
 # Estado de la primera entrega
 
+## Prototipo 0.0.5
+
+- [x] Combate. Coordinación integró desviación, recuperación de precisión, recarga visual, críticos y daño flotante. El agente de efectos añadió once perfiles de sonido y presupuestos de partículas según calidad.
+- [x] Enemigos. El agente de IA incorporó flanqueo, ataques con aviso y variantes élite. El Verdugo cambia de fase al 40 % de vida y la Abominación al cruzar dos tercios y un tercio.
+- [x] Controles. El agente de interfaz añadió ajustes táctiles, FPS y migración de SQLite. Se probó en Linux con un perfil anterior.
+- [x] Balance inicial. Se conserva la tirada de $950 y la distribución de rarezas. Los 15 caminantes iniciales y la recompensa de oleada dan $1.250 antes de bonificaciones, suficiente para una tirada y munición. Las bajas críticas normales suman $20 y las élites $100 adicionales antes de multiplicadores. La probabilidad de élite empieza en 5 % en la cuarta oleada y alcanza 15 % en la 14. Se aplican la estabilidad del Soldado y el descuento del Ingeniero en el generador.
+- [ ] Medir FPS en Android físico y probar controles multitáctiles. Revisar economía y supervivencia de los seis personajes en oleadas avanzadas tras pruebas de juego. El límite de FPS y la música siguen pendientes.
+
 ## Prototipo 0.0.4
 
 - [Supervivencia continua](SURVIVAL.md). El agente de simulación integró las oleadas infinitas y los temporizadores. El de catálogo implementó las transacciones y la ruleta. El de interfaz sustituyó el campamento por controles de campo. Coordinación integró inventario, botín, construcción, datos y pruebas.

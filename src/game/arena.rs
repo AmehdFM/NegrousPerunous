@@ -1,3 +1,5 @@
+mod ballistics;
+pub use ballistics::Impact;
 mod loadout;
 pub mod loot;
 use super::{
@@ -24,58 +26,8 @@ pub(crate) const DOORS: [[f32; 2]; 8] = [
     [-150., 154.],
 ];
 
-#[derive(Debug, Clone)]
-pub struct Enemy {
-    pub position: [f32; 2],
-    pub boss: bool,
-    pub health: u32,
-    pub id: String,
-    pub(crate) damage: u32,
-    speed: f32,
-    maximum_health: u32,
-    spit_delay: u32,
-}
-
-impl Enemy {
-    fn spawn(template: Spawn, position: [f32; 2]) -> Self {
-        Self {
-            position,
-            boss: template.boss,
-            health: template.health,
-            id: template.id,
-            damage: template.damage,
-            speed: template.speed,
-            maximum_health: template.health,
-            spit_delay: TICKS_PER_SECOND,
-        }
-    }
-    pub fn radius(&self) -> f32 {
-        if self.boss {
-            19.0
-        } else if self.id == "colossus" {
-            14.0
-        } else {
-            9.0
-        }
-    }
-    fn speed_at(&self, tick: u32) -> f32 {
-        let multiplier = match self.id.as_str() {
-            "executioner" if u64::from(self.health) * 5 <= u64::from(self.maximum_health) * 2 => {
-                1.7
-            }
-            "runner" if tick % 75 > 45 => 0.55,
-            "stalker" if tick % 96 < 8 => 1.8,
-            "abomination" if self.health <= self.maximum_health / 3 => 1.9,
-            "abomination"
-                if self.health <= self.maximum_health - self.maximum_health.div_ceil(3) =>
-            {
-                1.4
-            }
-            _ => 1.0,
-        };
-        self.speed * multiplier
-    }
-}
+mod enemies;
+pub use enemies::{Elite, Enemy, Warning};
 
 #[derive(Debug, Clone)]
 pub struct Acid {
@@ -156,6 +108,10 @@ pub struct Arena {
     pub outcome: Option<bool>,
     pub remaining_break_ticks: u32,
     pub reload_ticks: u32,
+    pub reload_duration: u32,
+    pub last_weapon_id: String,
+    pub recoil: f32,
+    pub impacts: Vec<Impact>,
     pub weapon: String,
     pub aim: [f32; 2],
     pub flash_ticks: u32,
@@ -220,6 +176,10 @@ impl Arena {
             outcome: None,
             remaining_break_ticks: 10 * TICKS_PER_SECOND,
             reload_ticks: 0,
+            reload_duration: 0,
+            last_weapon_id: String::new(),
+            recoil: 0.,
+            impacts: Vec::new(),
             weapon: gun.id.clone(),
             aim: [1., 0.],
             flash_ticks: 0,
@@ -354,6 +314,7 @@ impl Arena {
         } else {
             self.weapon_stats(catalog)
         };
+        self.recover_aim();
         self.casualties.clear();
         self.tick_number = self.tick_number.wrapping_add(1);
         self.invulnerability_ticks = self.invulnerability_ticks.saturating_sub(1);
@@ -417,7 +378,8 @@ impl Arena {
             if length(displacement(position, self.player)) < 120.0 {
                 position = position.map(|c| -c);
             }
-            self.enemies.push(Enemy::spawn(spawn, position));
+            self.enemies
+                .push(Enemy::spawn(spawn, position, self.wave, self.door));
         }
     }
 
@@ -436,19 +398,21 @@ impl Arena {
         if !Self::melee(gun)
             && (self.magazine == 0 || (input.reload && self.magazine < gun.magazine))
         {
-            if self.loadout[self.slot].reserve == 0 && self.magazine == 0 {
+            if self.loadout[self.slot].reserve == 0 {
                 return;
             }
             self.reload_ticks = (u32::from(gun.reload_ms) * TICKS_PER_SECOND)
                 .div_ceil(1000)
                 .max(1);
+            self.reload_duration = self.reload_ticks;
             return;
         }
         if !input.fire || self.fire_ticks > 0 {
             return;
         }
         self.fire_ticks = (60 * TICKS_PER_SECOND).div_ceil(u32::from(gun.rpm));
-        self.flash_ticks = 2;
+        let offset = self.shot_offset(gun);
+        self.flash_ticks = if Self::melee(gun) { 0 } else { 2 };
         if !self.loot.active("overload")
             && !Self::melee(gun)
             && !self.abilities.running(SkillAction::InfiniteAmmo)
@@ -483,11 +447,13 @@ impl Arena {
         }
         let mut healed = 0;
         for pellet in 0..gun.pellets {
-            let angle = if gun.pellets > 1 {
-                (pellet as f32 / (gun.pellets - 1) as f32 - 0.5) * gun.spread_degrees.to_radians()
-            } else {
-                0.
-            };
+            let angle = offset
+                + if gun.pellets > 1 {
+                    (pellet as f32 / (gun.pellets - 1) as f32 - 0.5)
+                        * gun.spread_degrees.to_radians()
+                } else {
+                    0.
+                };
             let (sin, cos) = angle.sin_cos();
             let dx = self.aim[0] * cos - self.aim[1] * sin;
             let dy = self.aim[1] * cos + self.aim[0] * sin;
@@ -520,12 +486,15 @@ impl Arena {
                 } else {
                     damage
                 };
+                let before = e.health;
                 let dealt = self.perks.damage(base, gun, critical, low).min(e.health);
                 e.health = if self.loot.active("extermination") && !e.boss {
                     0
                 } else {
                     e.health - dealt
                 };
+                e.critical_kill = critical && e.health == 0;
+                ballistics::record(&mut self.impacts, e.position, before - e.health, critical);
                 healed += self.perks.leech(dealt);
                 if Self::melee(gun) && e.health == 0 {
                     healed += self.abilities.melee_kill_heal();
@@ -556,15 +525,18 @@ impl Arena {
             if rand::random::<f32>() < self.perks.recycle_chance() {
                 self.magazine = (self.magazine + 1).min(self.capacity);
             }
+            use super::economy::Reward;
+            let reward = if e.boss {
+                Reward::Boss
+            } else {
+                Reward::Kill {
+                    special: e.id != "walker",
+                    critical: e.critical_kill,
+                }
+            };
+            let amount = reward.amount() + if e.elite.is_some() { 100 } else { 0 };
             self.cash = self.cash.saturating_add(
-                (1 + u32::from(self.loot.active("double_cash")))
-                    * self.perks.kill_cash(if e.boss {
-                        2000
-                    } else if e.id == "walker" {
-                        50
-                    } else {
-                        200
-                    }),
+                (1 + u32::from(self.loot.active("double_cash"))) * self.perks.kill_cash(amount),
             );
             false
         });
@@ -614,20 +586,30 @@ impl Arena {
             let delta = displacement(enemy.position, self.player);
             let distance = length(delta);
             let contact = PLAYER_RADIUS + enemy.radius();
-            if matches!(enemy.id.as_str(), "spitter" | "abomination")
+            let special = enemy.special(self.player, distance, &mut self.defenses);
+            if special == Some(0) {
+                continue;
+            }
+            if special.is_none()
+                && matches!(enemy.id.as_str(), "spitter" | "abomination")
                 && world::clear(enemy.position, self.player)
             {
                 enemy.spit_delay = enemy.spit_delay.saturating_sub(1);
                 if enemy.spit_delay == 0 && distance < 330.0 {
                     self.acid
                         .push(Acid::launch(enemy.position, self.player, enemy.damage));
-                    enemy.spit_delay = TICKS_PER_SECOND * if enemy.boss { 2 } else { 4 };
+                    enemy.spit_delay = TICKS_PER_SECOND
+                        * if enemy.boss {
+                            4 - u32::from(enemy.phase())
+                        } else {
+                            4
+                        };
                 }
                 if !enemy.boss && (contact + 0.01..=200.).contains(&distance) {
                     continue;
                 }
             }
-            if distance > contact + 0.01 {
+            if special.is_none() && distance > contact + 0.01 {
                 let step = (enemy.speed_at(self.tick_number)
                     * if self.loot.active("freeze") {
                         0.25
@@ -636,9 +618,12 @@ impl Arena {
                     }
                     / TICKS_PER_SECOND as f32)
                     .min(distance - contact);
-                let waypoint =
-                    self.navigation
-                        .waypoint(enemy.position, self.player, enemy.radius());
+                let waypoint = enemy
+                    .flank_target(self.player, distance)
+                    .unwrap_or_else(|| {
+                        self.navigation
+                            .waypoint(enemy.position, self.player, enemy.radius())
+                    });
                 let towards = displacement(enemy.position, waypoint);
                 move_along(
                     &mut enemy.position,
@@ -646,10 +631,11 @@ impl Arena {
                     step / length(towards).max(step),
                 );
             } else if self.invulnerability_ticks == 0 {
+                let damage = special.unwrap_or(enemy.damage);
                 let damage = if self.abilities.running(SkillAction::Fury) {
-                    enemy.damage.div_ceil(2)
+                    damage.div_ceil(2)
                 } else {
-                    enemy.damage
+                    damage
                 };
                 let damage = if rand::random::<f32>() < self.perks.dodge_chance() {
                     0
@@ -661,9 +647,6 @@ impl Arena {
                 self.armor -= absorbed;
                 self.health = self.health.saturating_sub(damage - absorbed);
                 self.invulnerability_ticks = TICKS_PER_SECOND / 2;
-                if enemy.id == "explosive" {
-                    enemy.health = 0
-                }
             }
         }
         separate_horde(&mut self.enemies, self.player);

@@ -5,7 +5,16 @@ fn point([x, y]: [f32; 2]) -> Vec2 {
     Vec2::new(480. + x, 270. - y)
 }
 
+#[derive(Clone, Copy)]
+enum Material {
+    Spark,
+    Blood,
+    Brass,
+    Smoke,
+}
+
 struct Particle {
+    material: Material,
     center: Vec2,
     velocity: Vec2,
     life: u8,
@@ -13,7 +22,8 @@ struct Particle {
 }
 #[derive(Default)]
 pub struct Atmosphere {
-    sparks: Vec<Particle>,
+    particles: Vec<Particle>,
+    quality: u8,
     stains: Vec<Vec2>,
     pub time: f32,
     pub walking: bool,
@@ -46,20 +56,39 @@ impl Canvas<'_, '_, '_> {
     }
 }
 impl Atmosphere {
+    pub fn quality(&mut self, level: u8) {
+        self.quality = level.min(3);
+        self.particles.truncate(self.budget());
+        self.stains.truncate(16 * usize::from(self.quality));
+    }
+    fn budget(&self) -> usize {
+        32 * usize::from(self.quality)
+    }
     pub fn step(&mut self, reduced: bool, walking: bool) {
         self.time += 1. / 30.;
         self.walking = walking;
         self.damage = self.damage.saturating_sub(1);
         self.trace = None;
         if reduced {
-            self.sparks.clear();
+            self.particles.clear();
             self.stains.clear();
             return;
         }
-        self.sparks.retain_mut(|p| {
+        self.particles.retain_mut(|p| {
             p.life -= 1;
             p.center += p.velocity;
-            p.velocity *= 0.84;
+            match p.material {
+                Material::Brass => {
+                    p.velocity *= 0.96;
+                    p.velocity.y += 0.31;
+                }
+                Material::Smoke => {
+                    p.velocity *= 0.9;
+                    p.velocity.y -= 0.07;
+                }
+                Material::Blood => p.velocity *= 0.79,
+                Material::Spark => p.velocity *= 0.84,
+            }
             p.life > 0 && (60.0..900.).contains(&p.center.x) && (95.0..445.).contains(&p.center.y)
         });
     }
@@ -68,29 +97,70 @@ impl Atmosphere {
     }
     pub fn impact(&mut self, pos: [f32; 2]) {
         let center = point(pos);
-        if self.stains.len() >= 32 {
+        if self.quality == 0 {
+            return;
+        }
+        if self.stains.len() >= 16 * usize::from(self.quality) {
             self.stains.remove(0);
         }
         self.stains.push(center);
-        self.burst(center, 0xb4382d, 7);
+        self.burst(center, Material::Blood, usize::from(self.quality) * 3);
     }
-    fn burst(&mut self, center: Vec2, tint: u32, count: usize) {
-        for _ in 0..count.min(60 - self.sparks.len()) {
+    fn burst(&mut self, center: Vec2, material: Material, count: usize) {
+        for _ in 0..count.min(self.budget().saturating_sub(self.particles.len())) {
             let angle = rand::random::<f32>() * std::f32::consts::TAU;
-            self.sparks.push(Particle {
+            self.particles.push(Particle {
+                material,
                 center,
                 velocity: Vec2::from_angle(angle) * rand::random_range(1.0..6.0),
                 life: rand::random_range(5..14),
-                tint,
+                tint: match material {
+                    Material::Blood => {
+                        if rand::random() {
+                            0xbd382d
+                        } else {
+                            0x821528
+                        }
+                    }
+                    _ => GOLD,
+                },
             });
         }
     }
     pub fn shot(&mut self, a: &Arena) {
+        if self.quality == 0 || melee(&a.last_weapon_id) {
+            return;
+        }
         let origin = point(a.player);
         let direction = Vec2::new(a.aim[0], -a.aim[1]);
         let reach = light_reach(a, 250.);
-        self.trace = Some((origin + direction * 18., origin + direction * reach));
-        self.burst(origin + direction * 18., GOLD, 4);
+        let muzzle = origin + direction * 18.;
+        if reach > 18. {
+            self.trace = Some((muzzle, origin + direction * reach));
+        }
+        if self.particles.len() < self.budget() {
+            self.particles.push(Particle {
+                material: Material::Brass,
+                center: origin + direction * 12.,
+                velocity: direction.perp() * rand::random_range(1.4..2.8) - Vec2::Y * 2.8,
+                life: 21,
+                tint: 0xeab055,
+            });
+        }
+        for _ in 1..self.quality {
+            if self.particles.len() >= self.budget() {
+                break;
+            }
+            self.particles.push(Particle {
+                material: Material::Smoke,
+                center: muzzle,
+                velocity: direction * rand::random_range(1.2..3.1)
+                    + direction.perp() * rand::random_range(-0.9..0.9),
+                life: 16,
+                tint: 0xc4c8c0,
+            });
+        }
+        self.burst(muzzle, Material::Spark, usize::from(self.quality) * 2);
     }
     pub fn draw(&self, c: &mut Canvas, art: &art::Art, a: &Arena, reduced: bool) {
         let p = point(a.player);
@@ -146,7 +216,7 @@ impl Atmosphere {
         if reduced {
             return;
         }
-        if a.flash_ticks > 0 {
+        if a.flash_ticks > 0 && !melee(&a.last_weapon_id) {
             glow(c, p + dir * 18., 122., 0xffaf38, 0.82);
         }
         for pos in &self.stains {
@@ -173,8 +243,33 @@ impl Atmosphere {
                 transform,
             );
         }
-        for spark in &self.sparks {
-            c.rect(spark.center.x, spark.center.y, 3., 2., spark.tint);
+        for particle in &self.particles {
+            let q = particle.center;
+            match particle.material {
+                Material::Smoke => {
+                    let life = f32::from(particle.life) / 16.;
+                    c.overlay(
+                        &art.glow,
+                        q,
+                        Vec2::splat(32. - life * 20.),
+                        0.,
+                        color(particle.tint).with_alpha(life * 0.66),
+                        1.1,
+                    );
+                }
+                Material::Brass => {
+                    let transform = c
+                        .at(q.x, q.y, 1.1)
+                        .with_rotation(Quat::from_rotation_z(f32::from(particle.life) * 0.55));
+                    c.pool.sprite(
+                        c.commands,
+                        Sprite::from_color(color(particle.tint), Vec2::new(4.5, 2.) * c.scale),
+                        transform,
+                    );
+                }
+                Material::Blood => c.rect(q.x, q.y, 3., 3., particle.tint),
+                Material::Spark => c.rect(q.x, q.y, 3., 2., particle.tint),
+            }
         }
         if self.damage > 0 {
             for y in [97., 443.] {
@@ -182,6 +277,9 @@ impl Atmosphere {
             }
         }
     }
+}
+fn melee(id: &str) -> bool {
+    matches!(id, "knife" | "bat" | "machete" | "axe" | "chainsaw")
 }
 fn light_reach(a: &Arena, max: f32) -> f32 {
     let mut d = 0.;

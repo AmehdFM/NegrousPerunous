@@ -169,6 +169,9 @@ impl Defenses {
     }
 
     pub fn repair_generator(&mut self) -> Result<(), String> {
+        self.repair_at_cost(GENERATOR_REPAIR_COST)
+    }
+    fn repair_at_cost(&mut self, cost: u32) -> Result<(), String> {
         let generator = self
             .structures
             .iter_mut()
@@ -179,7 +182,7 @@ impl Defenses {
         }
         self.scrap = self
             .scrap
-            .checked_sub(GENERATOR_REPAIR_COST)
+            .checked_sub(cost)
             .ok_or("Chatarra insuficiente")?;
         generator.health = generator.max_health;
         Ok(())
@@ -229,6 +232,13 @@ impl Defenses {
 }
 
 impl super::arena::Arena {
+    pub fn generator_repair_cost(&self) -> u32 {
+        self.abilities.repair_cost(GENERATOR_REPAIR_COST)
+    }
+    pub fn repair_generator(&mut self) -> Result<(), String> {
+        self.defenses.repair_at_cost(self.generator_repair_cost())
+    }
+
     pub fn build(
         &mut self,
         kind: &ConstructionDefinition,

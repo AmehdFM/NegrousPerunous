@@ -7,6 +7,13 @@ pub struct PlayerSettings {
     pub aim_assist: bool,
     pub reduced_effects: bool,
     pub target_fps: u16,
+    pub damage_numbers: bool,
+    pub graphics_quality: u8,
+    pub show_fps: bool,
+    pub joystick_size: u8,
+    pub sensitivity: u8,
+    pub joystick_position: u8,
+    pub dynamic_joysticks: bool,
 }
 
 impl Default for PlayerSettings {
@@ -17,6 +24,13 @@ impl Default for PlayerSettings {
             aim_assist: true,
             reduced_effects: false,
             target_fps: 60,
+            damage_numbers: true,
+            graphics_quality: 2,
+            show_fps: false,
+            joystick_size: 100,
+            sensitivity: 100,
+            joystick_position: 1,
+            dynamic_joysticks: true,
         }
     }
 }

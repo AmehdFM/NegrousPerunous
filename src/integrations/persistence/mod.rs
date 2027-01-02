@@ -25,10 +25,15 @@ impl SqliteRepository {
         let mut db = Connection::open(path)?;
         db.pragma_update(None, "foreign_keys", true)?;
         let tx = db.transaction()?;
-        match tx.query_one("PRAGMA user_version", [], |row| row.get(0))? {
-            0 => tx.execute_batch(include_str!("../../../migrations/001_profile.sql"))?,
-            1 => {}
-            other => return Err(StorageError::UnsupportedSchema(other)),
+        let version: i64 = tx.query_one("PRAGMA user_version", [], |row| row.get(0))?;
+        if !(0..=2).contains(&version) {
+            return Err(StorageError::UnsupportedSchema(version));
+        }
+        if version == 0 {
+            tx.execute_batch(include_str!("../../../migrations/001_profile.sql"))?;
+        }
+        if version < 2 {
+            tx.execute_batch(include_str!("../../../migrations/002_controls.sql"))?;
         }
         tx.commit()?;
         Ok(Self(db))
@@ -57,7 +62,9 @@ fn read_profile(db: &Connection) -> rusqlite::Result<Option<PlayerProfile>> {
         return Ok(None);
     };
     p.settings = db.query_one(
-        "SELECT music_volume, effects_volume, aim_assist, reduced_effects, target_fps
+        "SELECT music_volume, effects_volume, aim_assist, reduced_effects, target_fps,
+            damage_numbers, graphics_quality, show_fps, joystick_size, sensitivity,
+            joystick_position, dynamic_joysticks
             FROM settings WHERE profile_id=1",
         [],
         |r| {
@@ -67,6 +74,13 @@ fn read_profile(db: &Connection) -> rusqlite::Result<Option<PlayerProfile>> {
                 aim_assist: r.get(2)?,
                 reduced_effects: r.get(3)?,
                 target_fps: r.get(4)?,
+                damage_numbers: r.get(5)?,
+                graphics_quality: r.get(6)?,
+                show_fps: r.get(7)?,
+                joystick_size: r.get(8)?,
+                sensitivity: r.get(9)?,
+                joystick_position: r.get(10)?,
+                dynamic_joysticks: r.get(11)?,
             })
         },
     )?;
@@ -145,9 +159,27 @@ impl ProfileRepository for SqliteRepository {
             [name],
         )?;
         let s = &profile.settings;
-        tx.execute("INSERT OR REPLACE INTO settings(profile_id,music_volume,effects_volume,aim_assist,reduced_effects,target_fps)
-            VALUES(1,?,?,?,?,?)",
-            params![s.music_volume,s.effects_volume,s.aim_assist,s.reduced_effects,s.target_fps])?;
+        tx.execute(
+            "INSERT OR REPLACE INTO settings(
+                profile_id,music_volume,effects_volume,aim_assist,reduced_effects,target_fps,
+                damage_numbers,graphics_quality,show_fps,joystick_size,sensitivity,
+                joystick_position,dynamic_joysticks
+            ) VALUES(1,?,?,?,?,?,?,?,?,?,?,?,?)",
+            params![
+                s.music_volume,
+                s.effects_volume,
+                s.aim_assist,
+                s.reduced_effects,
+                s.target_fps,
+                s.damage_numbers,
+                s.graphics_quality,
+                s.show_fps,
+                s.joystick_size,
+                s.sensitivity,
+                s.joystick_position,
+                s.dynamic_joysticks
+            ],
+        )?;
         tx.execute(
             "INSERT OR IGNORE INTO player_statistics(profile_id)
             VALUES(1)",

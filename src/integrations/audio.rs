@@ -9,7 +9,7 @@ const BLOCK: usize = RATE / 100;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Cue {
-    Shot,
+    Shot(WeaponSound),
     Hit,
     Reload,
     Purchase,
@@ -17,6 +17,39 @@ pub enum Cue {
     Defeat,
     Victory,
     Click,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WeaponSound {
+    Pistol,
+    Magnum,
+    Compact,
+    Rifle,
+    Shotgun,
+    Heavy,
+    Sniper,
+    Launcher,
+    Blade,
+    Blunt,
+    Saw,
+}
+
+impl Cue {
+    pub fn shot(id: &str) -> Self {
+        Self::Shot(match id {
+            "desert_eagle" => WeaponSound::Magnum,
+            "mp5" | "uzi" | "p90" => WeaponSound::Compact,
+            "ak_47" | "m4a1" | "famas" => WeaponSound::Rifle,
+            "remington_870" | "spas_12" | "aa_12" => WeaponSound::Shotgun,
+            "m249" | "rpk" | "minigun" => WeaponSound::Heavy,
+            "dragunov" | "barrett_m82" => WeaponSound::Sniper,
+            "m79" => WeaponSound::Launcher,
+            "knife" | "machete" => WeaponSound::Blade,
+            "bat" | "axe" => WeaponSound::Blunt,
+            "chainsaw" => WeaponSound::Saw,
+            _ => WeaponSound::Pistol,
+        })
+    }
 }
 
 #[derive(Clone)]
@@ -47,12 +80,26 @@ struct Voice {
     end: f32,
     noise: f32,
     gain: f32,
+    filter: f32,
+    response: f32,
 }
 
 impl Voice {
     fn new((cue, volume): (Cue, u8)) -> Self {
         let (ms, start, end, noise) = match cue {
-            Cue::Shot => (145, 240., 38., 0.72),
+            Cue::Shot(sound) => match sound {
+                WeaponSound::Pistol => (145, 240., 38., 0.72),
+                WeaponSound::Magnum => (210, 175., 44., 0.64),
+                WeaponSound::Compact => (82, 430., 86., 0.80),
+                WeaponSound::Rifle => (118, 340., 55., 0.73),
+                WeaponSound::Shotgun => (310, 126., 36., 0.83),
+                WeaponSound::Heavy => (146, 165., 50., 0.66),
+                WeaponSound::Sniper => (390, 260., 40., 0.83),
+                WeaponSound::Launcher => (260, 138., 34., 0.46),
+                WeaponSound::Blade => (180, 1080., 310., 0.94),
+                WeaponSound::Blunt => (126, 95., 42., 0.38),
+                WeaponSound::Saw => (168, 104., 258., 0.47),
+            },
             Cue::Hit => (85, 125., 65., 0.46),
             Cue::Reload => (100, 2650., 740., 0.55),
             Cue::Purchase => (115, 760., 1660., 0.06),
@@ -69,6 +116,14 @@ impl Voice {
             end,
             noise,
             gain: f32::from(volume) * 150.,
+            filter: 0.,
+            response: match cue {
+                Cue::Shot(WeaponSound::Blade | WeaponSound::Blunt | WeaponSound::Launcher) => 0.12,
+                Cue::Shot(WeaponSound::Shotgun | WeaponSound::Heavy) => 0.34,
+                Cue::Shot(WeaponSound::Saw | WeaponSound::Magnum) => 0.55,
+                Cue::Shot(_) => 0.84,
+                _ => 1.,
+            },
         }
     }
 
@@ -79,8 +134,10 @@ impl Voice {
             self.phase += TAU * (self.start + (self.end - self.start) * t) / RATE as f32;
             *seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
             let grain = *seed as i32 as f32 / i32::MAX as f32;
-            *sample +=
-                self.gain * amplitude * (self.phase.sin() * (1. - self.noise) + grain * self.noise);
+            self.filter += (grain - self.filter) * self.response;
+            *sample += self.gain
+                * amplitude
+                * (self.phase.sin() * (1. - self.noise) + self.filter * self.noise);
             self.position += 1;
         }
     }

@@ -1,6 +1,6 @@
 # NegrousPerunous
 
-Juego de supervivencia cenital en Rust y Bevy. El prototipo 0.0.4 ofrece un perfil local, un catálogo navegable y supervivencia individual con oleadas infinitas.
+Juego de supervivencia cenital en Rust y Bevy. El prototipo 0.0.5 ofrece un perfil local, un catálogo navegable y supervivencia individual con oleadas infinitas.
 
 [Plan maestro](docs/planning/MASTER_PLAN.md) · [Estado y limitaciones](docs/planning/PROGRESS.md) · [Diseño](docs/diseno.html) · [Compilar Android](android/README.md)
 
@@ -24,7 +24,15 @@ Usa Esc o Pausa para detener el combate individual. Al morir se registran result
 
 Los muros del recinto delimitan pasillos y salas laterales. Para acertar a un enemigo hace falta una línea de tiro despejada. Al colocar una defensa, revisa tanto las entradas como la cobertura de la torreta. El haz de la linterna sigue la mira y el apagón reduce la luz ambiental. Las balizas rojas permanecen encendidas.
 
-Ajustes permite cambiar el volumen de los efectos y reducir partículas, destellos y oscilaciones. La mezcla admite ocho sonidos simultáneos. El control musical y el selector de FPS aún no modifican la reproducción ni la frecuencia real.
+## Combate y controles
+
+Las ráfagas acumulan retroceso. Deja de disparar brevemente para recuperar precisión. Un número dorado con signo de exclamación indica un crítico. La barra turquesa bajo el personaje muestra la recarga. Al ver un círculo naranja o rojo sal de la zona antes del impacto.
+
+A partir de la cuarta oleada pueden aparecer enemigos de élite. Los veloces se mueven un 30 % más rápido, los blindados tienen el doble de vida y los brutales infligen un 50 % más de daño, redondeado hacia arriba.
+
+Los controles dinámicos toman como centro el primer contacto en cada zona inferior lateral. Arrastra el pulgar izquierdo para moverte y el derecho para apuntar y disparar. En Ajustes puedes elegir controles fijos, posición, tamaño y sensibilidad. Pulsa Guardar para conservar los cambios.
+
+Ajustes también permite mostrar los FPS, ocultar el daño flotante, cambiar el volumen de los efectos y reducir partículas, destellos y oscilaciones. La calidad regula el número de partículas y marcas en el suelo. La mezcla admite ocho sonidos simultáneos. El control musical y el selector de FPS aún no modifican la reproducción ni la frecuencia real.
 
 ## Comprobar cambios
 

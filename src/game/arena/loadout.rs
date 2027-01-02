@@ -45,6 +45,7 @@ impl Arena {
         self.magazine = self.capacity;
         self.reload_ticks = 0;
         self.fire_ticks = 0;
+        self.recoil = 0.;
     }
     pub fn switch_weapon(&mut self, catalog: &GameCatalog) {
         if self.loadout.len() < 2 {

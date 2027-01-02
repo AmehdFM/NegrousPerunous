@@ -69,3 +69,40 @@ fn newer_schema_is_preserved() {
     drop(conn);
     std::fs::remove_file(db).unwrap();
 }
+
+#[test]
+fn existing_profile_migrates_with_visible_damage_and_persistent_controls() {
+    let path = std::env::temp_dir().join(format!("negrous-controls-{}.db", std::process::id()));
+    let legacy = rusqlite::Connection::open(&path).unwrap();
+    legacy
+        .execute_batch(include_str!("../migrations/001_profile.sql"))
+        .unwrap();
+    legacy
+        .execute_batch(
+            "INSERT INTO profiles VALUES(1,'Ana',2500);
+        INSERT INTO settings VALUES(1,20,50,0,1,30);
+        INSERT INTO player_statistics(profile_id,kills) VALUES(1,97);",
+        )
+        .unwrap();
+    drop(legacy);
+    let mut db = SqliteRepository::open(&path).unwrap();
+    let mut player = db.load().unwrap().unwrap();
+    assert_eq!(player.experience, 2500);
+    assert_eq!(player.statistics.kills, 97);
+    assert_eq!(player.settings.target_fps, 30);
+    assert!(player.settings.damage_numbers);
+    assert!(player.settings.dynamic_joysticks);
+    player.settings.damage_numbers = false;
+    player.settings.dynamic_joysticks = false;
+    player.settings.sensitivity = 125;
+    player.settings.joystick_size = 75;
+    player.settings.joystick_position = 2;
+    player.settings.show_fps = true;
+    player.settings.graphics_quality = 3;
+    db.save(&player).unwrap();
+    drop(db);
+    let db = SqliteRepository::open(&path).unwrap();
+    assert_eq!(db.load().unwrap().unwrap(), player);
+    drop(db);
+    std::fs::remove_file(path).unwrap();
+}

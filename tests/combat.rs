@@ -155,3 +155,33 @@ fn survival_continues_past_bosses_with_live_countdowns_and_mutation_offers() {
     assert_eq!(arena.wave, 11);
     assert!(!arena.enemies.is_empty());
 }
+
+#[test]
+fn critical_kill_pays_once_and_recoil_recovers() {
+    let catalog = GameCatalog::load().unwrap();
+    let mut arena = Arena::new(&catalog, 0);
+    arena.remaining_break_ticks = 0;
+    arena.tick(&catalog, PlayerCommand::default());
+    arena.enemies[0].position = [45., 0.];
+    arena.enemies[0].health = 1;
+    arena.perks.ids.extend(vec!["keen_eye".to_string(); 6]);
+    let cash = arena.cash;
+    arena.tick(
+        &catalog,
+        PlayerCommand {
+            aim: [1., 0.],
+            fire: true,
+            ..Default::default()
+        },
+    );
+    assert_eq!(arena.cash, cash + 70);
+    assert!(arena.impacts[0].critical);
+    assert_eq!(arena.impacts[0].damage, 1);
+    assert!(arena.recoil > 0.);
+    for _ in 0..TICKS_PER_SECOND {
+        arena.tick(&catalog, PlayerCommand::default());
+    }
+    assert!(arena.impacts.is_empty());
+    assert_eq!(arena.recoil, 0.);
+    assert_eq!(arena.cash, cash + 70);
+}

@@ -25,4 +25,6 @@
 - [ ] 0.0.2 · Partida individual completa hasta victoria o derrota.
 - [ ] 0.0.3 · Arte clásico, sonido, rendimiento medido en móvil.
 - [ ] [0.0.4 · Supervivencia continua, ruleta y estaciones](SURVIVAL.md)
+- [ ] [0.0.5 · Combate, élites, controles y validación en móvil](PROGRESS.md)
+- [ ] 0.0.6 · Mapas ampliados y cámara de seguimiento.
 - [ ] 0.1.0 · Cuatro jugadores por LAN y validación cruzada Android/Linux.

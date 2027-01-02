@@ -56,6 +56,7 @@ pub struct Menu {
     storage: Storage,
     sound: Audio,
     atmosphere: atmosphere::Atmosphere,
+    gamepad: gameplay::GamepadHud,
     catalog: Result<GameCatalog, String>,
     sections: Vec<(String, Vec<String>)>,
     history: Vec<MatchResult>,
@@ -81,6 +82,7 @@ impl Menu {
             storage,
             sound: Audio::start(),
             atmosphere: Default::default(),
+            gamepad: Default::default(),
             catalog,
             sections,
             history: vec![],
@@ -165,7 +167,6 @@ impl Menu {
                     .arena
                     .as_mut()
                     .unwrap()
-                    .defenses
                     .repair_generator()
                     .map(|_| "Generador reparado".into())
                     .unwrap_or_else(|e| e)
@@ -249,11 +250,32 @@ impl Menu {
                     1 => s.effects_volume = (s.effects_volume + 10) % 110,
                     2 => s.aim_assist = !s.aim_assist,
                     3 => s.reduced_effects = !s.reduced_effects,
-                    _ => s.target_fps = if s.target_fps == 60 { 30 } else { 60 },
+                    4 => s.target_fps = if s.target_fps == 60 { 30 } else { 60 },
+                    5 => s.graphics_quality = (s.graphics_quality + 1) % 4,
+                    6 => s.damage_numbers = !s.damage_numbers,
+                    7 => s.show_fps = !s.show_fps,
+                    8 => s.dynamic_joysticks = !s.dynamic_joysticks,
+                    9 => {
+                        s.joystick_size = if s.joystick_size >= 125 {
+                            75
+                        } else {
+                            s.joystick_size + 25
+                        }
+                    }
+                    10 => s.joystick_position = (s.joystick_position + 1) % 3,
+                    11 => {
+                        s.sensitivity = if s.sensitivity >= 150 {
+                            50
+                        } else {
+                            s.sensitivity + 25
+                        }
+                    }
+                    _ => (),
                 }
             }
             Action::Start(i) => {
                 self.atmosphere = Default::default();
+                self.gamepad = Default::default();
                 self.character = i;
                 self.elapsed = 0.;
                 let catalog = self.catalog.as_ref().unwrap();
@@ -287,7 +309,7 @@ pub fn update(
     window: Single<&Window>,
     controls: Controls,
     art: Res<art::Art>,
-    time: Res<Time>,
+    time: Res<Time<Real>>,
     mut pool: Local<Pool>,
 ) {
     let Controls {
@@ -325,12 +347,15 @@ pub fn update(
         menu.act(action);
     }
     if menu.page == Page::Playing {
-        let fingers = touches.iter().map(|t| logical(t.position())).chain(
-            window
-                .cursor_position()
-                .filter(|_| mouse.pressed(MouseButton::Left))
-                .map(logical),
-        );
+        let fingers = touches
+            .iter()
+            .map(|t| (logical(t.start_position()), logical(t.position()), true))
+            .chain(
+                window
+                    .cursor_position()
+                    .filter(|_| mouse.pressed(MouseButton::Left) && touches.iter().next().is_none())
+                    .map(|p| (logical(p), logical(p), false)),
+            );
         menu.play(
             time.delta_secs(),
             fingers,

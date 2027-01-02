@@ -10,6 +10,16 @@ fn construction_checks_footprints_and_power_before_spending_or_firing() {
         .iter()
         .find(|kind| kind.id == "turret")
         .unwrap();
+    let engineer = catalog
+        .characters
+        .iter()
+        .position(|c| c.id == "engineer")
+        .unwrap();
+    let mut builder = Arena::new(&catalog, engineer);
+    builder.defenses.structures[0].health = 0;
+    let before = builder.defenses.scrap;
+    builder.repair_generator().unwrap();
+    assert_eq!(before - builder.defenses.scrap, 8);
     let mut defenses = Defenses::default();
     let player = [0., 0.];
     let initial = defenses.scrap;
