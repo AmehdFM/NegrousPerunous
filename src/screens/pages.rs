@@ -117,7 +117,7 @@ impl Menu {
             }
             Home => {
                 ui.canvas
-                    .image(480., 270., 940., 506., art.floor.clone(), -3.);
+                    .image(480., 270., 940., 506., art.floors[4].clone(), -3.);
                 ui.canvas.rect(480., 270., 820., 430., 0x0c1a1e);
                 ui.canvas.text(304., 127., "NEGROUS", 51., WHITE);
                 ui.canvas.text(304., 180., "PERUNOUS", 51., GOLD);
@@ -430,10 +430,13 @@ impl Layout<'_, '_, '_, '_> {
                     let label =
                         format!("Construir {}   ·   {} chatarra", item.name, item.scrap_cost);
                     self.button(478., Y, 530., &label, Construct(index));
-                    let [x, y] = super::gameplay::build_target(a);
+                    let pos = View::follow(a.player).screen(super::gameplay::build_target(a));
+                    if !View::follow(a.player).visible(super::gameplay::build_target(a), -15.) {
+                        return;
+                    }
                     for dx in [-15., 15.] {
                         for dy in [-15., 15.] {
-                            self.canvas.rect(480. + x + dx, 270. - y + dy, 5., 5., GOLD);
+                            self.canvas.rect(pos.x + dx, pos.y + dy, 5., 5., GOLD);
                         }
                     }
                 } else {
@@ -574,12 +577,16 @@ impl Layout<'_, '_, '_, '_> {
             }
             Some(Station::Perks) => ("Mejoras personales".to_owned(), Panel(Tool::Perks(0))),
             None => {
+                use crate::game::{economy::BOXES, exploration::NAMES, world::sector_index};
+                let here = NAMES[sector_index(a.player)];
+                let target = NAMES[sector_index(BOXES[stations.active])];
+                self.canvas.text(x, 52., here, 17., WHITE);
                 let hint = if a.defenses.powered() {
-                    "Sigue el haz para conseguir armas"
+                    format!("Ruleta en {target}")
                 } else {
-                    "Sin energía · Repara el generador"
+                    "Sin energía · Repara el generador".into()
                 };
-                self.canvas.text(x, 63., hint, 16., MUTED);
+                self.canvas.text(x, 74., hint, 15., GOLD);
                 return;
             }
         };

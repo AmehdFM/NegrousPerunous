@@ -9,12 +9,25 @@ use crate::game::{
 
 pub const AMMO_COST: u32 = 250;
 pub const ARMOR_COST: u32 = 500;
-pub const BOXES: [[f32; 2]; 4] = [[-330., 112.], [330., 112.], [330., -112.], [-330., -112.]];
-pub const FIXED_STATIONS: [(Station, [f32; 2]); 4] = [
+pub const BOXES: [[f32; 2]; 6] = [
+    [-330., 112.],
+    [330., -112.],
+    [-840., 350.],
+    [840., 350.],
+    [-840., -350.],
+    [840., -350.],
+];
+pub const FIXED_STATIONS: [(Station, [f32; 2]); 10] = [
     (Station::Ammo, [-110., 0.]),
     (Station::Armor, [110., 0.]),
     (Station::Weapons, [0., -118.]),
     (Station::Perks, [0., 144.]),
+    (Station::Ammo, [-840., 0.]),
+    (Station::Ammo, [840., 0.]),
+    (Station::Armor, [0., 350.]),
+    (Station::Perks, [0., -350.]),
+    (Station::Weapons, [-840., -350. + 118.]),
+    (Station::Weapons, [840., 350. - 118.]),
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -62,7 +75,7 @@ pub struct Stations {
 impl Default for Stations {
     fn default() -> Self {
         Self {
-            active: rand::random_range(0..BOXES.len()),
+            active: rand::random_range(0..2),
             remaining: rand::random_range(5..=10),
             spin_ticks: 0,
             offer_ticks: 0,
@@ -73,19 +86,11 @@ impl Default for Stations {
 }
 
 impl Stations {
-    pub fn positions(&self) -> [(Station, [f32; 2]); 5] {
-        let [ammo, armor, weapons, perks] = FIXED_STATIONS;
-        [
-            (Station::Roulette, BOXES[self.active]),
-            ammo,
-            armor,
-            weapons,
-            perks,
-        ]
+    pub fn positions(&self) -> impl Iterator<Item = (Station, [f32; 2])> {
+        std::iter::once((Station::Roulette, BOXES[self.active])).chain(FIXED_STATIONS)
     }
-
     pub fn near(&self, player: [f32; 2]) -> Option<Station> {
-        self.positions().into_iter().find_map(|(station, point)| {
+        self.positions().find_map(|(station, point)| {
             let distance = (point[0] - player[0]).hypot(point[1] - player[1]);
             (distance <= 48. && world::clear(point, player)).then_some(station)
         })

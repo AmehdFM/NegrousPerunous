@@ -1,4 +1,6 @@
+mod view;
 use bevy::prelude::*;
+pub use view::View;
 pub const GOLD: u32 = 0xffb449;
 pub const MINT: u32 = 0x50dfc3;
 pub const WHITE: u32 = 0xf6efd7;
@@ -32,7 +34,7 @@ impl Canvas<'_, '_, '_> {
         );
     }
     pub fn text(&mut self, x: f32, y: f32, label: impl ToString, size: f32, tint: u32) {
-        let transform = self.at(x, y, 2.);
+        let transform = self.at(x, y, if self.depth >= 3. { 5. } else { 2. });
         self.pool.text(
             self.commands,
             label.to_string(),

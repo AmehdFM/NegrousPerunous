@@ -26,7 +26,8 @@ fn construction_checks_footprints_and_power_before_spending_or_firing() {
     for position in [
         [0., 90.],
         [399., 75.],
-        [420., 160.],
+        [1260., 160.],
+        [441., 75.],
         [0., 0.],
         [f32::NAN, 0.],
     ] {

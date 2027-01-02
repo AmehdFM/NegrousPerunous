@@ -44,10 +44,6 @@ impl GamepadHud {
     }
 }
 
-fn screen([x, y]: [f32; 2]) -> Vec2 {
-    Vec2::new(480. + x, 270. - y)
-}
-
 pub(super) fn build_target(arena: &Arena) -> [f32; 2] {
     (Vec2::from(arena.player) + Vec2::from(arena.aim) * 44.).to_array()
 }
@@ -62,6 +58,7 @@ impl Menu {
     ) {
         self.message_seconds = (self.message_seconds - dt).max(0.);
         let arena = self.arena.as_mut().unwrap();
+        let view = View::follow(arena.player);
         if (matches!(self.tool, Tool::Perks(_))
             && arena.stations.near(arena.player) != Some(Station::Perks))
             || (matches!(self.tool, Tool::Mutate) && arena.choices.is_empty())
@@ -120,21 +117,22 @@ impl Menu {
                     aim = raw;
                 }
             } else {
-                aim = point - screen(arena.player);
+                aim = point - view.screen(arena.player);
             }
         }
         if keys.pressed(KeyCode::Space)
             && let Some(target) = cursor
         {
-            aim = target - screen(arena.player);
+            aim = target - view.screen(arena.player);
         }
         if self.draft.settings.aim_assist && aim.length() > 2. {
             let dir = aim.normalize();
             if let Some(delta) = arena
                 .enemies
                 .iter()
+                .filter(|e| view.visible(e.position, 0.))
                 .filter(|e| crate::game::world::clear(arena.player, e.position))
-                .map(|e| screen(e.position) - screen(arena.player))
+                .map(|e| view.screen(e.position) - view.screen(arena.player))
                 .filter(|d| d.normalize_or_zero().dot(dir) > 0.95)
                 .min_by(|a, b| a.length_squared().total_cmp(&b.length_squared()))
             {
@@ -219,12 +217,16 @@ pub(super) fn render(
     fx: &atmosphere::Atmosphere,
 ) {
     let reduced = settings.reduced_effects || settings.graphics_quality == 0;
-    c.image(480., 270., 840., 350., art.floor.clone(), -3.);
-    defenses::draw(c, &a.defenses);
-    defenses::stations(c, a, fx.time, reduced);
-    fx.draw(c, art, a, reduced);
+    let view = View::follow(a.player);
+    view.terrain(c, art);
+    defenses::draw(c, &a.defenses, view);
+    defenses::stations(c, a, fx.time, reduced, view);
+    fx.draw(c, art, a, reduced, view);
     for drop in &a.loot.drops {
-        let q = screen(drop.position);
+        if !view.visible(drop.position, 12.) {
+            continue;
+        }
+        let q = view.screen(drop.position);
         match &drop.kind {
             crate::game::arena::loot::PickupKind::Ammo => {
                 c.rect(q.x, q.y, 20., 16., 0x133e29);
@@ -243,10 +245,13 @@ pub(super) fn render(
     if !a.loot.notice.is_empty() {
         c.text(480., 124., &a.loot.notice, 20., GOLD);
     }
-    let p = screen(a.player);
+    let p = view.screen(a.player);
     for acid in &a.acid {
-        let center = screen(acid.position);
-        let impact = screen(acid.landing);
+        if !view.visible(acid.position, 36.) && !view.visible(acid.landing, 36.) {
+            continue;
+        }
+        let center = view.screen(acid.position);
+        let impact = view.screen(acid.landing);
         let radius = if acid.airborne() { 22. } else { acid.radius };
         for i in 0..12 {
             let edge = impact + Vec2::from_angle(i as f32 * std::f32::consts::TAU / 12.) * radius;
@@ -265,7 +270,12 @@ pub(super) fn render(
         }
     }
     for e in &a.enemies {
-        let q = screen(e.position);
+        if !view.visible(e.position, 50.)
+            && !e.warning.is_some_and(|w| view.visible(w.center, w.radius))
+        {
+            continue;
+        }
+        let q = view.screen(e.position);
         let width = e.radius() * 3.6;
         let stride = if reduced {
             0.
@@ -286,7 +296,7 @@ pub(super) fn render(
             c.rect(q.x, q.y, width, width, 0xbf5750);
         }
         if let Some(warning) = &e.warning {
-            let center = screen(warning.center);
+            let center = view.screen(warning.center);
             let color = if warning.ticks < 9 {
                 0xff3d30
             } else {
@@ -331,7 +341,10 @@ pub(super) fn render(
         1.,
     );
     for hit in &a.impacts {
-        let point = screen(hit.position);
+        if !view.visible(hit.position, 48.) {
+            continue;
+        }
+        let point = view.screen(hit.position);
         if hit.critical && hit.age < 6 {
             for sign in [-1., 1.] {
                 c.rect(point.x + sign * 14., point.y, 6., 3., GOLD);
@@ -369,6 +382,7 @@ pub(super) fn render(
             c.rect(q.x, q.y, 8. - i as f32, 6. - i as f32, GOLD);
         }
     }
+    view.overlay(c, a);
     c.text(
         118.,
         18.,

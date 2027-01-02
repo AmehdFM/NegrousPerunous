@@ -1,10 +1,6 @@
 use super::*;
 use crate::game::{arena::Arena, world};
 
-fn point([x, y]: [f32; 2]) -> Vec2 {
-    Vec2::new(480. + x, 270. - y)
-}
-
 #[derive(Clone, Copy)]
 enum Material {
     Spark,
@@ -80,23 +76,25 @@ impl Atmosphere {
             match p.material {
                 Material::Brass => {
                     p.velocity *= 0.96;
-                    p.velocity.y += 0.31;
+                    p.velocity.y -= 0.31;
                 }
                 Material::Smoke => {
                     p.velocity *= 0.9;
-                    p.velocity.y -= 0.07;
+                    p.velocity.y += 0.07;
                 }
                 Material::Blood => p.velocity *= 0.79,
                 Material::Spark => p.velocity *= 0.84,
             }
-            p.life > 0 && (60.0..900.).contains(&p.center.x) && (95.0..445.).contains(&p.center.y)
+            p.life > 0
+                && p.center.x.abs() <= world::BOUNDS[0]
+                && p.center.y.abs() <= world::BOUNDS[1]
         });
     }
     pub fn hurt(&mut self) {
         self.damage = 7;
     }
     pub fn impact(&mut self, pos: [f32; 2]) {
-        let center = point(pos);
+        let center = Vec2::from(pos);
         if self.quality == 0 {
             return;
         }
@@ -131,8 +129,8 @@ impl Atmosphere {
         if self.quality == 0 || melee(&a.last_weapon_id) {
             return;
         }
-        let origin = point(a.player);
-        let direction = Vec2::new(a.aim[0], -a.aim[1]);
+        let origin = Vec2::from(a.player);
+        let direction = Vec2::from(a.aim);
         let reach = light_reach(a, 250.);
         let muzzle = origin + direction * 18.;
         if reach > 18. {
@@ -142,7 +140,7 @@ impl Atmosphere {
             self.particles.push(Particle {
                 material: Material::Brass,
                 center: origin + direction * 12.,
-                velocity: direction.perp() * rand::random_range(1.4..2.8) - Vec2::Y * 2.8,
+                velocity: Vec2::Y * 2.8 - direction.perp() * rand::random_range(1.4..2.8),
                 life: 21,
                 tint: 0xeab055,
             });
@@ -162,8 +160,8 @@ impl Atmosphere {
         }
         self.burst(muzzle, Material::Spark, usize::from(self.quality) * 2);
     }
-    pub fn draw(&self, c: &mut Canvas, art: &art::Art, a: &Arena, reduced: bool) {
-        let p = point(a.player);
+    pub fn draw(&self, c: &mut Canvas, art: &art::Art, a: &Arena, reduced: bool, view: View) {
+        let p = view.screen(a.player);
         let pulse = if reduced { 0. } else { (self.time * 4.).sin() };
         let powered = a.defenses.powered();
         if !powered {
@@ -188,10 +186,10 @@ impl Atmosphere {
             );
         };
         for lamp in &a.defenses.structures {
-            if lamp.health == 0 || !powered {
+            if lamp.health == 0 || !powered || !view.visible(lamp.position, 109.) {
                 continue;
             }
-            let q = point(lamp.position);
+            let q = view.screen(lamp.position);
             match lamp.id.as_str() {
                 "spotlight" => glow(c, q, 218., 0xffda83, 0.58),
                 "generator" => glow(c, q, 106., 0x18edcf, 0.36 + pulse * 0.05),
@@ -199,8 +197,16 @@ impl Atmosphere {
                 _ => (),
             }
         }
-        for q in [Vec2::new(150., 175.), Vec2::new(808., 365.)] {
-            glow(c, q, 160., 0xff3018, 0.26 + pulse * 0.16);
+        for position in [[-330., 95.], [328., -95.]] {
+            if view.visible(position, 80.) {
+                glow(
+                    c,
+                    view.screen(position),
+                    160.,
+                    0xff3018,
+                    0.26 + pulse * 0.16,
+                );
+            }
         }
         let dir = Vec2::new(a.aim[0], -a.aim[1]);
         let range = light_reach(a, 180.);
@@ -220,9 +226,12 @@ impl Atmosphere {
             glow(c, p + dir * 18., 122., 0xffaf38, 0.82);
         }
         for pos in &self.stains {
+            if !view.visible(pos.to_array(), 21.) {
+                continue;
+            }
             c.overlay(
                 &art.glow,
-                *pos,
+                view.screen(pos.to_array()),
                 Vec2::new(42., 29.),
                 0.,
                 color(0x8d1009).with_alpha(0.96),
@@ -230,6 +239,8 @@ impl Atmosphere {
             );
         }
         if let Some((start, end)) = self.trace {
+            let start = view.screen(start.to_array());
+            let end = view.screen(end.to_array());
             let d = end - start;
             let transform = c
                 .at((end.x + start.x) / 2., (end.y + start.y) / 2., 0.8)
@@ -244,7 +255,11 @@ impl Atmosphere {
             );
         }
         for particle in &self.particles {
-            let q = particle.center;
+            let position = particle.center.to_array();
+            if !view.visible(position, 16.) {
+                continue;
+            }
+            let q = view.screen(position);
             match particle.material {
                 Material::Smoke => {
                     let life = f32::from(particle.life) / 16.;
@@ -282,16 +297,26 @@ fn melee(id: &str) -> bool {
     matches!(id, "knife" | "bat" | "machete" | "axe" | "chainsaw")
 }
 fn light_reach(a: &Arena, max: f32) -> f32 {
-    let mut d = 0.;
-    while d < max {
-        let q = [
-            a.player[0] + a.aim[0] * (d + 5.),
-            a.player[1] + a.aim[1] * (d + 5.),
+    let clear = |distance: f32| {
+        let position = [
+            a.player[0] + a.aim[0] * distance,
+            a.player[1] + a.aim[1] * distance,
         ];
-        if q[0].abs() > 420. || q[1].abs() > 175. || !world::clear(a.player, q) {
-            break;
-        }
-        d += 5.;
+        position[0].abs() <= world::BOUNDS[0]
+            && position[1].abs() <= world::BOUNDS[1]
+            && world::clear(a.player, position)
+    };
+    if clear(max) {
+        return max;
     }
-    d
+    let (mut near, mut far) = (0., max);
+    while far - near > 1. {
+        let middle = (near + far) * 0.5;
+        if clear(middle) {
+            near = middle;
+        } else {
+            far = middle;
+        }
+    }
+    near
 }

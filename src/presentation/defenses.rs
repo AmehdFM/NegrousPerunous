@@ -1,4 +1,4 @@
-use super::{Canvas, GOLD, MINT, WHITE};
+use super::{Canvas, GOLD, MINT, View, WHITE};
 use crate::game::construction::Defenses;
 
 const INK: u32 = 0x070f16;
@@ -6,14 +6,17 @@ const STEEL: u32 = 0x364653;
 const EDGE: u32 = 0x819a9c;
 const ALERT: u32 = 0xf24a37;
 
-pub fn draw(c: &mut Canvas, defenses: &Defenses) {
+pub fn draw(c: &mut Canvas, defenses: &Defenses, view: View) {
     let previous_depth = c.depth;
     c.depth = -1.5;
     let powered = defenses.powered();
     for structure in &defenses.structures {
-        let [x, y] = structure.position;
+        if !view.visible(structure.position, 26.) {
+            continue;
+        }
+        let position = view.screen(structure.position);
         let mut block = |dx: f32, dy: f32, width, height, tint| {
-            c.rect(480. + x + dx, 270. - y + dy, width, height, tint);
+            c.rect(position.x + dx, position.y + dy, width, height, tint);
         };
         let radius = structure.radius();
         let size = 2. * radius;
@@ -109,21 +112,30 @@ pub fn draw(c: &mut Canvas, defenses: &Defenses) {
     c.depth = previous_depth;
 }
 
-pub fn stations(c: &mut Canvas, arena: &crate::game::arena::Arena, time: f32, reduced: bool) {
+pub fn stations(
+    c: &mut Canvas,
+    arena: &crate::game::arena::Arena,
+    time: f32,
+    reduced: bool,
+    view: View,
+) {
     use crate::game::economy::Station;
     let depth = c.depth;
     c.depth = -1.3;
-    for (index, [x, y]) in crate::game::economy::BOXES.into_iter().enumerate() {
-        if index != arena.stations.active {
-            let (x, y) = (480. + x, 270. - y);
+    for (index, position) in crate::game::economy::BOXES.into_iter().enumerate() {
+        if index != arena.stations.active && view.visible(position, 16.) {
+            let [x, y] = view.screen(position).to_array();
             c.rect(x, y, 32., 22., INK);
             c.rect(x, y - 6., 26., 3., STEEL);
             c.rect(x, y + 7., 26., 2., STEEL);
             c.rect(x, y, 6., 6., STEEL);
         }
     }
-    for (kind, [x, y]) in arena.stations.positions() {
-        let (x, y) = (480. + x, 270. - y);
+    for (kind, position) in arena.stations.positions() {
+        if !view.visible(position, 16.) {
+            continue;
+        }
+        let [x, y] = view.screen(position).to_array();
         let (tint, symbol) = match kind {
             Station::Roulette => (GOLD, "?"),
             Station::Ammo => (MINT, "III"),
@@ -147,7 +159,9 @@ pub fn stations(c: &mut Canvas, arena: &crate::game::arena::Arena, time: f32, re
         for dx in [-13., 13.] {
             c.rect(x + dx, y + 2., 3., 14., STEEL);
         }
-        c.text(x, y + 1., symbol, 15., tint);
+        if view.visible(position, -8.) {
+            c.text(x, y + 1., symbol, 15., tint);
+        }
     }
     c.depth = depth;
 }

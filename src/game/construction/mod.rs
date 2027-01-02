@@ -1,13 +1,8 @@
-use super::{
-    arena::{DOORS, Enemy},
-    models::ConstructionDefinition,
-    session::TICKS_PER_SECOND,
-    world,
-};
+use super::{arena::Enemy, models::ConstructionDefinition, session::TICKS_PER_SECOND, world};
 
 const GENERATOR_REPAIR_COST: u32 = 10;
 const PLAYER_RADIUS: f32 = 10.0;
-const ARENA_BOUNDS: [f32; 2] = [420., 175.];
+const ARENA_BOUNDS: [f32; 2] = world::BOUNDS;
 
 #[derive(Debug, Clone)]
 pub struct Structure {
@@ -141,10 +136,10 @@ impl Defenses {
         if distance(player, position) < radius + PLAYER_RADIUS {
             return Err("Demasiado cerca del jugador".into());
         }
-        if DOORS
-            .iter()
-            .any(|door| distance(*door, position) < radius + 20.)
-        {
+        if (0..world::SECTORS.len()).any(|sector| {
+            (0..world::DOOR_OFFSETS.len())
+                .any(|index| distance(world::door(sector, index), position) < radius + 20.)
+        }) {
             return Err("Entrada de la horda bloqueada".into());
         }
         if self

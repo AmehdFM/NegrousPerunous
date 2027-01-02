@@ -21,6 +21,10 @@ pub struct Loot {
     notice_ticks: u32,
 }
 impl Loot {
+    pub(crate) fn announce(&mut self, message: String) {
+        self.notice = message;
+        self.notice_ticks = 2 * TICKS_PER_SECOND;
+    }
     pub fn active(&self, id: &str) -> bool {
         self.timers.contains_key(id)
     }

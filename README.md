@@ -1,6 +1,6 @@
 # NegrousPerunous
 
-Juego de supervivencia cenital en Rust y Bevy. El prototipo 0.0.5 ofrece un perfil local, un catálogo navegable y supervivencia individual con oleadas infinitas.
+Juego de supervivencia cenital en Rust y Bevy. El prototipo 0.0.6 ofrece un perfil local, un catálogo navegable y supervivencia individual con oleadas infinitas.
 
 [Plan maestro](docs/planning/MASTER_PLAN.md) · [Estado y limitaciones](docs/planning/PROGRESS.md) · [Diseño](docs/diseno.html) · [Compilar Android](android/README.md)
 
@@ -21,6 +21,16 @@ Pulsa Construir, usa las flechas y apunta hacia un espacio libre. El marco indic
 Usa Esc o Pausa para detener el combate individual. Al morir se registran resultados. Salir descarta la sesión. El progreso de personaje permite gastar puntos en especializaciones.
 
 ## Complejo Industrial 07
+
+La cámara sigue al personaje hasta el perímetro. El minimapa de la izquierda marca en blanco tu sector y en dorado la ruleta activa. Si sales de su campo de visión, sigue el signo de interrogación hacia la caja. Cada sector nuevo entrega $250 y 10 de chatarra una vez por partida.
+
+| Oeste | Centro | Este |
+| --- | --- | --- |
+| A1 Criogenia | A2 Carga | A3 Fundición |
+| B1 Química | B2 Central | B3 Turbinas |
+| C1 Enfermería | C2 Depósito | C3 Laboratorio |
+
+La primera ruleta aparece en Central. Hay dos ubicaciones en ese sector y una en cada esquina del complejo. Las estaciones iniciales siguen en Central. Busca munición adicional en Química y Turbinas, armadura en Carga, mejoras personales en Depósito y bancos de armas en Enfermería y Fundición.
 
 Los muros del recinto delimitan pasillos y salas laterales. Para acertar a un enemigo hace falta una línea de tiro despejada. Al colocar una defensa, revisa tanto las entradas como la cobertura de la torreta. El haz de la linterna sigue la mira y el apagón reduce la luz ambiental. Las balizas rojas permanecen encendidas.
 

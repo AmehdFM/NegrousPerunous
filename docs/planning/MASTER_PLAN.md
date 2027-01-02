@@ -26,5 +26,6 @@
 - [ ] 0.0.3 · Arte clásico, sonido, rendimiento medido en móvil.
 - [ ] [0.0.4 · Supervivencia continua, ruleta y estaciones](SURVIVAL.md)
 - [ ] [0.0.5 · Combate, élites, controles y validación en móvil](PROGRESS.md)
-- [ ] 0.0.6 · Mapas ampliados y cámara de seguimiento.
+- [x] 0.0.6 · Complejo ampliado, exploración y cámara de seguimiento.
+- [ ] 0.0.7 · Optimización y pulido visual.
 - [ ] 0.1.0 · Cuatro jugadores por LAN y validación cruzada Android/Linux.

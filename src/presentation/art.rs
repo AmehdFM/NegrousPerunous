@@ -10,7 +10,7 @@ use std::collections::HashMap;
 pub struct Art {
     pub characters: Vec<Handle<Image>>,
     pub enemies: HashMap<String, Handle<Image>>,
-    pub floor: Handle<Image>,
+    pub floors: Vec<Handle<Image>>,
     pub glow: Handle<Image>,
     pub beam: Handle<Image>,
 }
@@ -26,7 +26,11 @@ pub fn build(images: &mut Assets<Image>) -> Art {
                 (id.to_owned(), images.add(enemy(palette, shape).texture()))
             })
             .collect(),
-        floor: images.add(factory().texture()),
+        floors: crate::game::world::SECTORS
+            .iter()
+            .enumerate()
+            .map(|(i, &center)| images.add(factory(i, center).texture()))
+            .collect(),
         glow: images.add(light_mask(|x, y| {
             let distance = (2. * x - 1.).hypot(y);
             (1. - distance).max(0.).powi(2)
@@ -503,9 +507,9 @@ const ENEMIES: &[(&str, [u32; 4], &str)] = &[
     ),
 ];
 
-fn factory() -> Pixels {
+fn factory(sector: usize, center: [f32; 2]) -> Pixels {
     let mut floor = Pixels::new(420, 175);
-    let mut noise = 123u32;
+    let mut noise = 123u32 + 617 * sector as u32;
     let mut sample = |limit: u32| {
         noise = noise.wrapping_mul(1664525).wrapping_add(1013904223);
         (noise >> 8) % limit
@@ -535,10 +539,11 @@ fn factory() -> Pixels {
             }
         }
     }
-    floor.stamp(
-        200,
-        81,
-        "0111110..11111111
+    if sector == 4 {
+        floor.stamp(
+            200,
+            81,
+            "0111110..11111111
 1100011..00000111
 11...11......111.
 11...11.....111..
@@ -548,8 +553,9 @@ fn factory() -> Pixels {
 11...11...11.....
 1100011...11.....
 0111110...11.....",
-        &[0x27383c, 0x435251],
-    );
+            &[0x27383c, 0x435251],
+        );
+    }
     for x in [37, 350] {
         for y in [27, 127] {
             floor.rect(x, y, 31, 21, 0x4f5c5d);
@@ -573,7 +579,15 @@ fn factory() -> Pixels {
             );
         }
     }
+    if sector == 4 {
+        decorate_rooms(&mut floor);
+    } else {
+        decorate_sector(&mut floor, sector);
+    }
     for y in [12, 158] {
+        if (y == 12 && center[1] <= 0.) || (y == 158 && center[1] >= 0.) {
+            continue;
+        }
         for x in [18, 126, 234, 342] {
             floor.rect(x - 1, y - 1, 62, 7, 0x111719);
             for dy in 0..5 {
@@ -586,6 +600,9 @@ fn factory() -> Pixels {
         }
     }
     for y in [0, 165] {
+        if (y == 0 && center[1] <= 0.) || (y == 165 && center[1] >= 0.) {
+            continue;
+        }
         floor.rect(0, y, 420, 10, 0x0a121a);
         for x in (0..420).step_by(20) {
             floor.rect(x + 1, y + 1, 18, 8, 0x2d4248);
@@ -605,6 +622,9 @@ fn factory() -> Pixels {
         }
     }
     for (x, tint) in [(0, 0x16878a), (408, 0xa03729)] {
+        if (x == 0 && center[0] >= 0.) || (x == 408 && center[0] <= 0.) {
+            continue;
+        }
         floor.rect(x, 0, 12, 175, 0x0a1218);
         floor.rect(x + 2, 0, 8, 175, 0x172933);
         floor.rect(x + 3, 0, 6, 175, tint);
@@ -615,15 +635,12 @@ fn factory() -> Pixels {
             floor.rect(x + 2, y + 1, 6, 2, 0x687477);
         }
     }
-    decorate_rooms(&mut floor);
-    for wall in crate::game::world::WALLS {
-        bulkhead(&mut floor, wall.center, wall.half);
-    }
+
     for (x, y, cold) in [
-        (19, 87, true),
-        (400, 87, false),
-        (106, 166, true),
-        (314, 7, false),
+        (27, 72, true),
+        (392, 104, false),
+        (106, 147, true),
+        (314, 28, false),
     ] {
         let (lamp, edge) = if cold {
             (0xbfffff, 0x04acaa)
@@ -662,6 +679,12 @@ fn factory() -> Pixels {
             }
         }
     }
+    for wall in crate::game::world::WALLS {
+        let point = [wall.center[0] - center[0], wall.center[1] - center[1]];
+        if point[0].abs() < 420. && point[1].abs() < 175. {
+            bulkhead(&mut floor, point, wall.half);
+        }
+    }
     floor
 }
 
@@ -674,10 +697,13 @@ fn bulkhead(floor: &mut Pixels, [x, y]: [f32; 2], [half_width, half_height]: [f3
     let length = width.max(height);
     let thickness = width.min(height);
     let mut stripe = |u: usize, v: usize, w: usize, h: usize, color| {
-        if horizontal {
-            floor.rect(left + u, top + v, w, h, color);
+        let (x, y, w, h) = if horizontal {
+            (left + u, top + v, w, h)
         } else {
-            floor.rect(left + v, top + u, h, w, color);
+            (left + v, top + u, h, w)
+        };
+        if x < floor.width && y < floor.height {
+            floor.rect(x, y, w.min(floor.width - x), h.min(floor.height - y), color);
         }
     };
     stripe(0, 0, length, thickness + 2, 0x080e16);
@@ -820,6 +846,106 @@ fn decorate_rooms(floor: &mut Pixels) {
                         .saturating_add((light[channel] as usize * 60 / (122 + d)) as u8);
                 }
                 *rgb = u32::from_be_bytes(bytes);
+            }
+        }
+    }
+}
+
+fn decorate_sector(floor: &mut Pixels, sector: usize) {
+    let accents: [u32; 9] = [
+        0x77c2f7, 0xeabb54, 0xf6623c, 0x8dc850, 0x40cbbb, 0xf29432, 0x61d4ca, 0x3b9dda, 0xc592ea,
+    ];
+    let accent = accents[sector];
+    let shade = (accent & 0xfcfcfc) >> 2;
+    let paint = (accent & 0xfefefe) >> 1;
+    for pixel in &mut floor.data {
+        *pixel = ((*pixel & 0xfcfcfc) >> 2) * 3 + ((accent & 0xf0f0f0) >> 4);
+    }
+    for y in [31, 143] {
+        for x in (25..395).step_by(22) {
+            floor.rect(x, y, 15, 1, paint);
+            floor.rect(x, y + 2, 15, 1, shade);
+        }
+    }
+    for x in [89, 321] {
+        for y in [16, 153] {
+            floor.rect(x - 1, y - 1, 15, 6, 0x0e161a);
+            floor.rect(x, y, 13, 4, shade);
+            floor.rect(x + 1, y + 1, 11, 2, accent);
+            floor.rect(x + 3, y + 1, 7, 1, 0xf2fafd);
+        }
+    }
+    match sector {
+        0 | 5 | 7 => {
+            for x in [103, 315] {
+                for y in [56, 117] {
+                    for dy in -18_i32..=18 {
+                        for dx in -18_i32..=18 {
+                            let d = dx * dx + dy * dy;
+                            let color = match d {
+                                267..=324 => paint,
+                                225..=266 => 0x0b151b,
+                                0..=16 => paint,
+                                17..=224 if (dx + dy * sector as i32) % 5 == 0 => shade,
+                                17..=224 => 0x101922,
+                                _ => continue,
+                            };
+                            floor.rect((x + dx) as usize, (y + dy) as usize, 1, 1, color);
+                        }
+                    }
+                }
+            }
+        }
+        1 | 2 => {
+            for y in [62, 110] {
+                floor.rect(17, y, 386, 4, 0x11191b);
+                floor.rect(17, y + 1, 386, 1, paint);
+                for x in (19..391).step_by(12) {
+                    floor.rect(x, y, 2, 4, 0x3c4547);
+                }
+            }
+            for x in [110, 124, 138, 276, 290, 304] {
+                for dy in 0_usize..15 {
+                    floor.rect(x + dy.abs_diff(7), 80 + dy, 4, 1, paint);
+                }
+            }
+        }
+        _ => {
+            for x in [76, 328] {
+                for y in [47, 111] {
+                    if sector == 6 {
+                        floor.rect(x, y + 6, 17, 5, 0x9b3836);
+                        floor.rect(x + 6, y, 5, 17, 0x9b3836);
+                        floor.rect(x, y + 6, 17, 1, 0xd17459);
+                    } else {
+                        for dy in 0..14 {
+                            floor.rect(x + 7 - dy / 2, y + dy, 2, 1, paint);
+                            floor.rect(x + 7 + dy / 2, y + dy, 2, 1, paint);
+                        }
+                        floor.rect(x, y + 14, 16, 2, paint);
+                        floor.rect(x + 7, y + 6, 2, 4, paint);
+                        floor.rect(x + 7, y + 11, 2, 2, paint);
+                    }
+                }
+            }
+        }
+    }
+    let rows = [
+        [14, 17, 17, 31, 17, 17, 17],
+        [30, 17, 17, 30, 17, 17, 30],
+        [15, 16, 16, 16, 16, 16, 15],
+    ];
+    let columns = [
+        [4, 12, 4, 4, 4, 4, 14],
+        [14, 17, 1, 2, 4, 8, 31],
+        [30, 1, 1, 14, 1, 1, 30],
+    ];
+    for (x, glyph) in [(193, rows[sector / 3]), (212, columns[sector % 3])] {
+        for (y, bits) in glyph.into_iter().enumerate() {
+            for i in 0..5 {
+                if bits & (16 >> i) != 0 {
+                    floor.rect(x + i * 3, 77 + y * 3, 3, 3, paint);
+                }
             }
         }
     }

@@ -12,20 +12,9 @@ use super::{
 };
 
 const PLAYER_RADIUS: f32 = 10.0;
-const HALF_WIDTH: f32 = 420.0;
-const HALF_HEIGHT: f32 = 175.0;
+const HALF_WIDTH: f32 = world::BOUNDS[0];
+const HALF_HEIGHT: f32 = world::BOUNDS[1];
 const PLAYER_SPEED: f32 = 158.0;
-pub(crate) const DOORS: [[f32; 2]; 8] = [
-    [-399., 75.],
-    [399., -75.],
-    [-150., -154.],
-    [150., 154.],
-    [399., 75.],
-    [-399., -75.],
-    [150., -154.],
-    [-150., 154.],
-];
-
 mod enemies;
 pub use enemies::{Elite, Enemy, Warning};
 
@@ -88,6 +77,7 @@ impl Acid {
 #[derive(Debug, Clone)]
 pub struct Arena {
     pub player: [f32; 2],
+    pub explored: [bool; 9],
     pub loot: loot::Loot,
     pub stations: super::economy::Stations,
     pub defenses: super::construction::Defenses,
@@ -156,6 +146,7 @@ impl Arena {
         let gun = catalog.weapons.iter().find(|g| g.id == "glock_17").unwrap();
         Self {
             player: [0., 0.],
+            explored: [false, false, false, false, true, false, false, false, false],
             loot: Default::default(),
             stations: Default::default(),
             defenses: Default::default(),
@@ -332,6 +323,7 @@ impl Arena {
         }
         self.defenses.resolve_player(&mut self.player);
         world::resolve(&mut self.player, PLAYER_RADIUS);
+        self.discover_sector();
         let direction = length(input.aim);
         if direction.is_finite() && direction > 0.001 {
             self.aim = input.aim.map(|v| v / direction);
@@ -373,11 +365,15 @@ impl Arena {
 
     fn spawn_group(&mut self, elapsed: u32) {
         for spawn in self.scheduler.advance(elapsed, self.enemies.len()) {
-            let mut position = DOORS[self.door];
-            self.door = (self.door + 1) % DOORS.len();
-            if length(displacement(position, self.player)) < 120.0 {
-                position = position.map(|c| -c);
-            }
+            let sector = world::sector_index(self.player);
+            let (index, position) = (0..world::DOOR_OFFSETS.len())
+                .map(|step| (self.door + step) % world::DOOR_OFFSETS.len())
+                .map(|index| (index, world::door(sector, index)))
+                .find(|(_, position)| {
+                    (150.0..=620.0).contains(&length(displacement(*position, self.player)))
+                })
+                .expect("every sector has multiple safe entrances");
+            self.door = (index + 1) % world::DOOR_OFFSETS.len();
             self.enemies
                 .push(Enemy::spawn(spawn, position, self.wave, self.door));
         }

@@ -1,5 +1,12 @@
 # Estado de la primera entrega
 
+## Prototipo 0.0.6
+
+- [x] El agente de mapa amplió el complejo a 2520 × 1050 unidades, indexó los muros por sector y adaptó rutas, apariciones y construcción. El agente de arte preparó nueve suelos y el de efectos adaptó luces, partículas, defensas y estaciones a la cámara.
+- [x] Coordinación integró seguimiento, minimapa, recompensas, estaciones y pruebas. La partida conserva la simulación fuera de cámara. Las nueve texturas se preparan al inicio. Se dibujan hasta cuatro suelos simultáneos y se omiten los objetos alejados.
+- [x] Se verificaron las 72 entradas, estaciones, rutas entre sectores opuestos y recompensas únicas. En Linux se recorrió el trayecto de Central a Depósito y se comprobó el bloqueo de una construcción tras un muro.
+- [ ] Probar los extremos del mapa y medir fluidez en Android físico. Ajustar la recompensa de exploración según el ritmo de las primeras oleadas.
+
 ## Prototipo 0.0.5
 
 - [x] Combate. Coordinación integró desviación, recuperación de precisión, recarga visual, críticos y daño flotante. El agente de efectos añadió once perfiles de sonido y presupuestos de partículas según calidad.
