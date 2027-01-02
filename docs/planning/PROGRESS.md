@@ -1,5 +1,11 @@
 # Estado de la primera entrega
 
+## Prototipo 0.0.11 · Incluye 0.0.10
+
+- Construcción y entorno incorporan ocho planos, suministro por sector, dos puertas, reservas, barriles y peligros al Complejo Industrial 07. La geometría y los objetos se cargan desde data/maps/industrial_07.ron. Las dimensiones y entradas siguen siendo comunes al complejo.
+- Presentación añade animaciones, equipo visible, indicadores de amenaza, guía de campo, carrera y esquive, mezcla estéreo de ocho voces y un resumen de la última partida. El historial de SQLite conserva su formato anterior.
+- Pasaron 38 pruebas de lógica y Clippy. En Linux se comprobó la guía, la instalación y mejora de una barricada, la primera horda y los resultados. Se verificó salida estéreo con canales distintos y se repitió el combate sin sonido y con calidad mínima. Falta validar en un Android físico.
+
 ## Prototipo 0.0.9
 
 - La IA investiga disparos y explosiones durante dos segundos. El Coloso prioriza defensas accesibles y los Blindados aceleran un 15 % a aliados cercanos con línea de visión.

@@ -65,6 +65,7 @@ impl Canvas<'_, '_, '_> {
         );
     }
 }
+pub mod combat;
 pub mod defenses;
 pub mod ordnance;
 pub mod status;

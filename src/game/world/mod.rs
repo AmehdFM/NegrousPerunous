@@ -1,3 +1,4 @@
+pub mod layout;
 use std::{collections::VecDeque, sync::OnceLock};
 
 pub const SECTOR_SIZE: [f32; 2] = [840., 350.];
@@ -37,25 +38,26 @@ pub fn door(sector: usize, index: usize) -> [f32; 2] {
     [x + dx, y + dy]
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, serde::Deserialize, serde::Serialize)]
 pub struct Wall {
     pub center: [f32; 2],
     pub half: [f32; 2],
 }
 
 impl Wall {
-    const fn new(x: f32, y: f32, half_width: f32, half_height: f32) -> Self {
-        Self {
-            center: [x, y],
-            half: [half_width, half_height],
+    pub(crate) fn resolve(&self, point: &mut [f32; 2], radius: f32) {
+        let offset = [point[0] - self.center[0], point[1] - self.center[1]];
+        let depth = [
+            self.half[0] + radius - offset[0].abs(),
+            self.half[1] + radius - offset[1].abs(),
+        ];
+        if depth[0] > 0. && depth[1] > 0. {
+            let axis = usize::from(depth[1] < depth[0]);
+            point[axis] += offset[axis].signum() * depth[axis];
         }
     }
 
-    const fn local(sector: usize, x: f32, y: f32, hw: f32, hh: f32) -> Self {
-        Self::new(SECTORS[sector][0] + x, SECTORS[sector][1] + y, hw, hh)
-    }
-
-    fn entry(&self, from: [f32; 2], to: [f32; 2], margin: f32) -> Option<f32> {
+    pub(crate) fn entry(&self, from: [f32; 2], to: [f32; 2], margin: f32) -> Option<f32> {
         let (mut enter, mut exit) = (0.0_f32, 1.0_f32);
         for axis in 0..2 {
             let delta = to[axis] - from[axis];
@@ -79,56 +81,15 @@ impl Wall {
     }
 }
 
-pub const WALLS: &[Wall] = &[
-    Wall::new(-230., 135., 7., 40.),
-    Wall::new(230., 135., 7., 40.),
-    Wall::new(-230., -135., 7., 40.),
-    Wall::new(230., -135., 7., 40.),
-    Wall::new(-160., 95., 77., 7.),
-    Wall::new(160., 95., 77., 7.),
-    Wall::new(-160., -95., 77., 7.),
-    Wall::new(160., -95., 77., 7.),
-    Wall::new(-360., 0., 60., 7.),
-    Wall::new(360., 0., 60., 7.),
-    Wall::local(0, -255., 35., 8., 82.),
-    Wall::local(0, -175., -47., 88., 8.),
-    Wall::local(0, 110., 65., 108., 8.),
-    Wall::local(0, 247., -64., 8., 67.),
-    Wall::local(1, -235., -60., 90., 8.),
-    Wall::local(1, 235., 60., 90., 8.),
-    Wall::local(1, -63., 73., 8., 55.),
-    Wall::local(1, 63., -73., 8., 55.),
-    Wall::local(2, -240., 0., 10., 98.),
-    Wall::local(2, 240., 0., 10., 98.),
-    Wall::local(2, 0., 63., 96., 8.),
-    Wall::local(2, 0., -63., 96., 8.),
-    Wall::local(3, -180., 81., 135., 9.),
-    Wall::local(3, 180., -81., 135., 9.),
-    Wall::local(3, -245., -55., 8., 58.),
-    Wall::local(3, 245., 55., 8., 58.),
-    Wall::local(5, -242., 0., 8., 88.),
-    Wall::local(5, 242., 0., 8., 88.),
-    Wall::local(5, -165., 88., 85., 8.),
-    Wall::local(5, 165., -88., 85., 8.),
-    Wall::local(6, -215., 0., 68., 12.),
-    Wall::local(6, 215., 0., 68., 12.),
-    Wall::local(6, 0., 83., 98., 8.),
-    Wall::local(6, 0., -83., 98., 8.),
-    Wall::local(7, -215., -40., 9., 85.),
-    Wall::local(7, 215., 40., 9., 85.),
-    Wall::local(7, -75., 60., 103., 8.),
-    Wall::local(7, 75., -60., 103., 8.),
-    Wall::local(8, -240., 52., 87., 8.),
-    Wall::local(8, 240., -52., 87., 8.),
-    Wall::local(8, 60., 62., 8., 62.),
-    Wall::local(8, -60., -62., 8., 62.),
-];
+pub fn walls() -> &'static [Wall] {
+    &layout::industrial().walls
+}
 
 fn walls_between(from: [f32; 2], to: [f32; 2], margin: f32) -> impl Iterator<Item = &'static Wall> {
     static INDEX: OnceLock<[Vec<Wall>; 9]> = OnceLock::new();
     let walls = INDEX.get_or_init(|| {
         let mut by_sector: [Vec<Wall>; 9] = std::array::from_fn(|_| Vec::new());
-        for wall in WALLS {
+        for wall in walls() {
             by_sector[sector_index(wall.center)].push(*wall);
         }
         by_sector
@@ -161,15 +122,7 @@ pub fn fits(position: [f32; 2], radius: f32) -> bool {
 
 pub fn resolve(point: &mut [f32; 2], radius: f32) {
     for wall in walls_between(*point, *point, radius) {
-        let offset = [point[0] - wall.center[0], point[1] - wall.center[1]];
-        let depth = [
-            wall.half[0] + radius - offset[0].abs(),
-            wall.half[1] + radius - offset[1].abs(),
-        ];
-        if depth[0] > 0. && depth[1] > 0. {
-            let axis = usize::from(depth[1] < depth[0]);
-            point[axis] += offset[axis].signum() * depth[axis];
-        }
+        wall.resolve(point, radius);
     }
 }
 
@@ -202,6 +155,7 @@ fn nearby(position: [f32; 2]) -> impl Iterator<Item = usize> {
 #[derive(Debug, Clone)]
 pub struct FlowField {
     open: Vec<bool>,
+    obstacles: Vec<Wall>,
     cost: Vec<u16>,
     goal: Option<usize>,
     queue: VecDeque<usize>,
@@ -210,6 +164,7 @@ pub struct FlowField {
 impl Default for FlowField {
     fn default() -> Self {
         Self {
+            obstacles: Vec::new(),
             open: (0..CELLS).map(|i| fits(center(i), MARGIN)).collect(),
             cost: vec![u16::MAX; CELLS],
             goal: None,
@@ -219,9 +174,32 @@ impl Default for FlowField {
 }
 
 impl FlowField {
+    pub(crate) fn set_obstacles(&mut self, obstacles: impl Iterator<Item = Wall>) {
+        self.goal = None;
+        self.cost.fill(u16::MAX);
+        self.obstacles.clear();
+        self.obstacles.extend(obstacles);
+        for (i, open) in self.open.iter_mut().enumerate() {
+            let point = center(i);
+            *open = fits(point, MARGIN)
+                && self
+                    .obstacles
+                    .iter()
+                    .all(|w| w.entry(point, point, MARGIN).is_none());
+        }
+    }
+
+    fn clear_path(&self, from: [f32; 2], to: [f32; 2], margin: f32) -> bool {
+        corridor(from, to, margin)
+            && self
+                .obstacles
+                .iter()
+                .all(|w| w.entry(from, to, margin).is_none())
+    }
+
     pub fn refresh(&mut self, target: [f32; 2]) {
         let goal = nearby(target)
-            .filter(|i| self.open[*i] && clear(target, center(*i)))
+            .filter(|i| self.open[*i] && self.clear_path(target, center(*i), 0.))
             .min_by(|a, b| distance(center(*a), target).total_cmp(&distance(center(*b), target)));
         if goal == self.goal {
             return;
@@ -249,7 +227,7 @@ impl FlowField {
 
     pub fn waypoint(&self, from: [f32; 2], target: [f32; 2], radius: f32) -> [f32; 2] {
         let margin = radius - 0.1;
-        if corridor(from, target, margin) {
+        if self.clear_path(from, target, margin) {
             return target;
         }
         let mut best = f32::INFINITY;
@@ -260,7 +238,7 @@ impl FlowField {
             }
             let candidate = center(cell);
             let value = self.cost[cell] as f32 * STEP + distance(from, candidate) * 0.75;
-            if value < best && corridor(from, candidate, margin) {
+            if value < best && self.clear_path(from, candidate, margin) {
                 best = value;
                 point = candidate;
             }

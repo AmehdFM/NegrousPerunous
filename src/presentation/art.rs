@@ -5,11 +5,16 @@ use bevy::{
     render::render_resource::{Extent3d, TextureDimension, TextureFormat},
 };
 use std::collections::HashMap;
+mod equipment;
+pub type Frames = [Handle<Image>; 4];
 
 #[derive(Resource)]
 pub struct Art {
     pub characters: Vec<Handle<Image>>,
-    pub enemies: HashMap<String, Handle<Image>>,
+    pub enemies: HashMap<String, Frames>,
+    pub survivors: Vec<Frames>,
+    pub weapons: HashMap<String, Handle<Image>>,
+    pub items: HashMap<String, Handle<Image>>,
     pub floors: Vec<Handle<Image>>,
     pub glow: Handle<Image>,
     pub beam: Handle<Image>,
@@ -18,13 +23,14 @@ pub struct Art {
 pub fn build(images: &mut Assets<Image>) -> Art {
     Art {
         characters: (0..6)
-            .map(|index| images.add(survivor(index).texture()))
+            .map(|index| images.add(survivor(index, true).outlined().texture()))
             .collect(),
+        survivors: (0..6).map(|i| survivor(i, false).frames(images)).collect(),
+        weapons: equipment::weapons(images),
+        items: equipment::items(images),
         enemies: ENEMIES
             .iter()
-            .map(|&(id, palette, shape)| {
-                (id.to_owned(), images.add(enemy(palette, shape).texture()))
-            })
+            .map(|&(id, palette, shape)| (id.to_owned(), enemy(palette, shape).frames(images)))
             .collect(),
         floors: crate::game::world::SECTORS
             .iter()
@@ -131,6 +137,35 @@ impl Pixels {
         }
     }
 
+    fn frames(self, images: &mut Assets<Image>) -> Frames {
+        let feet = self.data.iter().rposition(|&pixel| pixel != 0).unwrap() / self.width;
+        std::array::from_fn(|frame| {
+            let mut pose = Self::new(self.width, self.height);
+            for (index, &color) in self.data.iter().enumerate().filter(|&(_, v)| *v != 0) {
+                let x = index % self.width;
+                let y = index / self.width;
+                let leg = y + 3 >= feet;
+                let lift = leg && (frame == 1 && x < 12 || frame == 2 && x >= 12);
+                let reach = frame == 3 && y < feet - 5;
+                let destination_x = if reach {
+                    x.saturating_sub(1).max(1)
+                } else if lift {
+                    if x < 12 { x + 1 } else { x - 1 }
+                } else {
+                    x
+                };
+                let destination_y = if lift {
+                    y.saturating_sub(1)
+                } else if reach {
+                    y + 1
+                } else {
+                    y
+                };
+                pose.rect(destination_x, destination_y, 1, 1, color);
+            }
+            images.add(pose.outlined().texture())
+        })
+    }
     fn outlined(mut self) -> Self {
         let original = self.data.clone();
         let feet = original.iter().rposition(|&v| v != 0).unwrap() / self.width;
@@ -150,7 +185,7 @@ impl Pixels {
     }
 }
 
-fn survivor(index: usize) -> Pixels {
+fn survivor(index: usize, armed: bool) -> Pixels {
     let (gear, head) = [
         (
             [0xc8d974, 0x7c9143, 0x3e502d, 0xffcd8e, 0xad5d39],
@@ -245,16 +280,25 @@ fn survivor(index: usize) -> Pixels {
         &palette,
     );
     body.stamp(5, 2, head, &palette);
-    body.stamp(
-        6,
-        11,
-        ".111..8888666.6
+    if armed {
+        body.stamp(
+            6,
+            11,
+            ".111..8888666.6
 12222066666000006
 22235000000006000
 .330544506055
 ..00000.66",
-        &palette,
-    );
+            &palette,
+        );
+    } else {
+        body.stamp(
+            6,
+            11,
+            ".111..\n122220..0445\n22235000000\n.33054450\n..00000",
+            &palette,
+        );
+    }
     match index {
         0 => body.stamp(3, 10, ".991\n9793\n7793\n3333\n7793\n7773", &palette),
         1 => body.stamp(2, 11, ".333.\n33133\n31113\n33133\n33333", &palette),
@@ -274,7 +318,7 @@ fn survivor(index: usize) -> Pixels {
         ),
         _ => unreachable!(),
     }
-    body.outlined()
+    body
 }
 
 fn enemy(colors: [u32; 4], shape: &str) -> Pixels {
@@ -290,7 +334,7 @@ fn enemy(colors: [u32; 4], shape: &str) -> Pixels {
         shape,
         &palette,
     );
-    body.outlined()
+    body
 }
 
 const ENEMIES: &[(&str, [u32; 4], &str)] = &[
@@ -679,7 +723,7 @@ fn factory(sector: usize, center: [f32; 2]) -> Pixels {
             }
         }
     }
-    for wall in crate::game::world::WALLS {
+    for wall in crate::game::world::walls() {
         let point = [wall.center[0] - center[0], wall.center[1] - center[1]];
         if point[0].abs() < 420. && point[1].abs() < 175. {
             bulkhead(&mut floor, point, wall.half);

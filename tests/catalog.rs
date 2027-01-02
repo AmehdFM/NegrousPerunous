@@ -15,7 +15,7 @@ fn initial_catalog_is_complete_and_rejects_broken_references() {
     assert_eq!(catalog.mutations.len(), 20);
     assert_eq!(
         catalog.constructions.len() + catalog.interactables.len(),
-        11
+        15
     );
     assert_eq!(catalog.maps.len(), 1);
     assert_eq!(catalog.modes.len(), 1);

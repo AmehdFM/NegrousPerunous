@@ -1,3 +1,4 @@
+use super::environment;
 use super::{Arena, Enemy, TICKS_PER_SECOND, ballistics, displacement, length, move_along, world};
 use super::{Effect, Source};
 
@@ -52,12 +53,12 @@ impl Round {
         }
     }
 
-    fn advance_grenade(&mut self) -> bool {
+    fn advance_grenade(&mut self, env: &environment::Environment) -> bool {
         let dt = 1. / TICKS_PER_SECOND as f32;
         for axis in 0..2 {
             let mut next = self.position;
             next[axis] += self.velocity[axis] * dt;
-            if world::fits(next, SHELL_RADIUS) {
+            if world::fits(next, SHELL_RADIUS) && !env.blocked(next, SHELL_RADIUS) {
                 self.position = next;
             } else {
                 self.velocity[axis] *= -0.55;
@@ -74,11 +75,11 @@ impl Round {
         self.ticks == 0
     }
 
-    fn advance_shell(&mut self, enemies: &[Enemy]) -> bool {
+    fn advance_shell(&mut self, env: &environment::Environment, enemies: &[Enemy]) -> bool {
         let speed = length(self.velocity);
         let direction = self.velocity.map(|v| v / speed);
         let step = (speed / TICKS_PER_SECOND as f32).min(self.remaining);
-        let mut travel = world::ray_distance(self.position, direction, step, SHELL_RADIUS);
+        let mut travel = env.ray_distance(self.position, direction, step, SHELL_RADIUS);
         for enemy in enemies.iter().filter(|e| e.health > 0) {
             let [x, y] = displacement(self.position, enemy.position);
             let [dx, dy] = direction;
@@ -97,14 +98,20 @@ impl Round {
         travel < step || self.remaining <= 0.
     }
 
-    fn push(&self, enemy: &mut Enemy, delta: [f32; 2], strength: f32) {
+    fn push(
+        &self,
+        env: &environment::Environment,
+        enemy: &mut Enemy,
+        delta: [f32; 2],
+        strength: f32,
+    ) {
         let distance = length(delta);
         if distance < 0.01 || enemy.health == 0 {
             return;
         }
         let direction = delta.map(|v| v / distance);
         let impulse = if enemy.boss { 6. } else { 32. };
-        let travel = world::ray_distance(
+        let travel = env.ray_distance(
             enemy.position,
             direction,
             impulse * strength,
@@ -118,7 +125,7 @@ impl Arena {
     pub fn frag_path(&self) -> Vec<[f32; 2]> {
         let mut grenade = Round::grenade(self);
         let mut path = vec![grenade.position];
-        while !grenade.advance_grenade() {
+        while !grenade.advance_grenade(&self.environment) {
             if grenade.ticks.is_multiple_of(3) {
                 path.push(grenade.position);
             }
@@ -165,9 +172,9 @@ impl Arena {
         let mut healed = 0u32;
         self.ordnance.rounds.retain_mut(|round| {
             let detonated = if round.frag {
-                round.advance_grenade()
+                round.advance_grenade(&self.environment)
             } else {
-                round.advance_shell(&self.enemies)
+                round.advance_shell(&self.environment, &self.enemies)
             };
             if !detonated {
                 return true;
@@ -180,7 +187,9 @@ impl Arena {
             for enemy in self.enemies.iter_mut().filter(|e| e.health > 0) {
                 let delta = displacement(round.position, enemy.position);
                 let distance = (length(delta) - enemy.radius()).max(0.);
-                if distance >= round.radius || !world::clear(round.position, enemy.position) {
+                if distance >= round.radius
+                    || !self.environment.clear(round.position, enemy.position)
+                {
                     continue;
                 }
                 let strength = 1. - distance / round.radius;
@@ -197,7 +206,7 @@ impl Arena {
                 enemy.critical_kill = round.critical && enemy.health == 0;
                 ballistics::record(&mut self.impacts, enemy.position, dealt, round.critical);
                 healed = healed.saturating_add(self.perks.leech(dealt));
-                round.push(enemy, delta, strength);
+                round.push(&self.environment, enemy, delta, strength);
             }
             false
         });

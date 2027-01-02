@@ -1,6 +1,8 @@
 use super::status::{Effect, Source};
 use super::{arena::Enemy, models::ConstructionDefinition, session::TICKS_PER_SECOND, world};
 
+mod service;
+pub use service::Service;
 const GENERATOR_REPAIR_COST: u32 = 10;
 const PLAYER_RADIUS: f32 = 10.0;
 const ARENA_BOUNDS: [f32; 2] = world::BOUNDS;
@@ -12,28 +14,41 @@ pub struct Structure {
     pub health: u32,
     pub max_health: u32,
     pub needs_power: bool,
+    pub level: u32,
+    pub fuel: u32,
+    pub rotation: u8,
+    invested: u32,
 }
 
 fn distance(a: [f32; 2], b: [f32; 2]) -> f32 {
     (a[0] - b[0]).hypot(a[1] - b[1])
 }
 
+fn footprint(id: &str) -> f32 {
+    match id {
+        "generator" | "generator_kit" => 18.,
+        "barricade" | "reinforced_gate" => 13.,
+        _ => 12.,
+    }
+}
+
+pub fn direction(rotation: u8) -> [f32; 2] {
+    [[1., 0.], [0., -1.], [-1., 0.], [0., 1.]][rotation as usize % 4]
+}
 impl Structure {
     pub fn radius(&self) -> f32 {
-        match self.id.as_str() {
-            "generator" => 18.,
-            "barricade" => 13.,
-            _ => 12.,
-        }
+        footprint(&self.id)
     }
-
+    pub fn direction(&self) -> [f32; 2] {
+        direction(self.rotation)
+    }
     fn resolve_contact(&self, point: &mut [f32; 2], radius: f32) -> bool {
         let spacing = self.radius() + radius;
         let gap = distance(self.position, *point);
         if gap > spacing + 0.01 {
             return false;
         }
-        if self.id != "electric_trap" {
+        if !matches!(self.id.as_str(), "electric_trap" | "mechanical_trap") {
             let direction = if gap < 0.001 {
                 [1., 0.]
             } else {
@@ -51,23 +66,34 @@ impl Structure {
         true
     }
 
-    fn fire(&self, enemies: &mut [Enemy]) {
+    fn fire(&self, enemies: &mut [Enemy], clear: &impl Fn([f32; 2], [f32; 2]) -> bool) {
         match self.id.as_str() {
             "turret" => {
                 if let Some((_, enemy)) = enemies
                     .iter_mut()
                     .filter(|e| e.health > 0)
                     .map(|e| (distance(e.position, self.position), e))
-                    .filter(|(d, e)| *d <= 235. && world::clear(self.position, e.position))
+                    .filter(|(d, e)| {
+                        let [dx, dy] = self.direction();
+                        *d <= 235.
+                            && (e.position[0] - self.position[0]) * dx
+                                + (e.position[1] - self.position[1]) * dy
+                                >= 0.
+                            && clear(self.position, e.position)
+                    })
                     .min_by(|a, b| a.0.total_cmp(&b.0))
                 {
-                    enemy.inflict(32, Source::Trap);
+                    enemy.inflict(32 + 12 * (self.level - 1), Source::Trap);
                 }
             }
-            "electric_trap" => {
+            "electric_trap" | "mechanical_trap" => {
                 for enemy in enemies {
                     if distance(self.position, enemy.position) <= self.radius() + enemy.radius() {
-                        enemy.inflict(55, Source::Trap);
+                        if self.id == "mechanical_trap" {
+                            enemy.inflict(28 + 10 * (self.level - 1), Source::Trap);
+                            continue;
+                        }
+                        enemy.inflict(55 + 20 * (self.level - 1), Source::Trap);
                         enemy.afflict(Effect::Shock, Source::Trap, 2 * TICKS_PER_SECOND);
                     }
                 }
@@ -81,6 +107,7 @@ impl Structure {
 pub struct Defenses {
     pub scrap: u32,
     pub structures: Vec<Structure>,
+    pub rotation: u8,
     elapsed: u32,
 }
 
@@ -94,17 +121,32 @@ impl Default for Defenses {
                 health: 500,
                 max_health: 500,
                 needs_power: false,
+                level: 1,
+                fuel: 180,
+                rotation: 0,
+                invested: 0,
             }],
             elapsed: 0,
+            rotation: 0,
         }
     }
 }
 
 impl Defenses {
     pub fn powered(&self) -> bool {
-        self.structures
-            .iter()
-            .any(|s| s.id == "generator" && s.health > 0)
+        self.powered_at([0., 0.])
+    }
+    pub fn powered_at(&self, position: [f32; 2]) -> bool {
+        let zone = world::sector_index(position);
+        self.structures.iter().any(|s| {
+            s.id == "generator"
+                && s.health > 0
+                && s.fuel > 0
+                && world::sector_index(s.position) == zone
+        })
+    }
+    pub fn rotate_plan(&mut self) {
+        self.rotation = (self.rotation + 1) % 4;
     }
 
     pub fn place(
@@ -113,17 +155,43 @@ impl Defenses {
         position: [f32; 2],
         player: [f32; 2],
     ) -> Result<(), String> {
-        if kind.id == "generator" || kind.health == 0 {
-            return Err("Estructura inválida".into());
-        }
-        let structure = Structure {
-            id: kind.id.clone(),
+        self.validate(kind, position, player)?;
+        self.scrap -= kind.scrap_cost;
+        self.structures.push(Structure {
+            id: if kind.id == "generator_kit" {
+                "generator".into()
+            } else {
+                kind.id.clone()
+            },
             position,
             health: kind.health,
             max_health: kind.health,
             needs_power: kind.needs_power,
-        };
-        let radius = structure.radius();
+            level: 1,
+            fuel: if kind.id == "generator_kit" { 180 } else { 0 },
+            rotation: self.rotation,
+            invested: kind.scrap_cost,
+        });
+        Ok(())
+    }
+    fn validate(
+        &self,
+        kind: &ConstructionDefinition,
+        position: [f32; 2],
+        player: [f32; 2],
+    ) -> Result<(), String> {
+        if kind.id == "generator" || kind.health == 0 {
+            return Err("Estructura inválida".into());
+        }
+        if kind.id == "generator_kit"
+            && self.structures.iter().any(|s| {
+                s.id == "generator"
+                    && world::sector_index(position) == world::sector_index(s.position)
+            })
+        {
+            return Err("Ya hay generador en el sector".into());
+        }
+        let radius = footprint(&kind.id);
         if position
             .iter()
             .zip(ARENA_BOUNDS)
@@ -151,11 +219,9 @@ impl Defenses {
         {
             return Err("Espacio ocupado".into());
         }
-        self.scrap = self
-            .scrap
-            .checked_sub(kind.scrap_cost)
-            .ok_or("Chatarra insuficiente")?;
-        self.structures.push(structure);
+        if self.scrap < kind.scrap_cost {
+            return Err("Chatarra insuficiente".into());
+        }
         Ok(())
     }
 
@@ -187,19 +253,29 @@ impl Defenses {
 
     pub fn resolve_player(&self, player: &mut [f32; 2]) {
         for s in &self.structures {
-            if s.health > 0 {
+            if s.health > 0 && s.id != "reinforced_gate" {
                 s.resolve_contact(player, PLAYER_RADIUS);
             }
         }
     }
 
     pub fn tick(&mut self, enemies: &mut [Enemy]) {
+        self.tick_with_visibility(enemies, world::clear)
+    }
+    pub fn tick_with_visibility(
+        &mut self,
+        enemies: &mut [Enemy],
+        clear: impl Fn([f32; 2], [f32; 2]) -> bool,
+    ) {
         let strike = self.elapsed.is_multiple_of(TICKS_PER_SECOND);
         let fire = self.elapsed.is_multiple_of(TICKS_PER_SECOND / 5);
         self.elapsed = self.elapsed.wrapping_add(1);
         for structure in &mut self.structures {
             if structure.health == 0 {
                 continue;
+            }
+            if structure.id == "generator" && self.elapsed.is_multiple_of(TICKS_PER_SECOND) {
+                structure.fuel = structure.fuel.saturating_sub(1);
             }
             for enemy in enemies.iter_mut().filter(|e| e.health > 0) {
                 let radius = enemy.radius();
@@ -218,10 +294,9 @@ impl Defenses {
         self.structures
             .retain(|s| s.id == "generator" || s.health > 0);
         if fire {
-            let powered = self.powered();
             for structure in &self.structures {
-                if !structure.needs_power || powered {
-                    structure.fire(enemies);
+                if !structure.needs_power || self.powered_at(structure.position) {
+                    structure.fire(enemies, &clear);
                 }
             }
         }
@@ -241,11 +316,23 @@ impl super::arena::Arena {
         kind: &ConstructionDefinition,
         position: [f32; 2],
     ) -> Result<(), String> {
+        self.check_build(kind, position)?;
+        self.defenses.place(kind, position, self.player)
+    }
+    pub fn check_build(
+        &self,
+        kind: &ConstructionDefinition,
+        position: [f32; 2],
+    ) -> Result<(), String> {
         use super::economy::{BOXES, FIXED_STATIONS};
+        self.defenses.validate(kind, position, self.player)?;
+        if self.environment.blocked(position, footprint(&kind.id)) {
+            return Err("Obstáculo en el terreno".into());
+        }
         if self.outcome.is_some() {
             return Err("Partida terminada".into());
         }
-        if !world::clear(self.player, position) {
+        if !self.environment.clear(self.player, position) {
             return Err("Hay un muro en medio".into());
         }
         if BOXES
@@ -258,10 +345,10 @@ impl super::arena::Arena {
         if self
             .enemies
             .iter()
-            .any(|e| distance(position, e.position) < e.radius() + 13.)
+            .any(|e| distance(position, e.position) < e.radius() + footprint(&kind.id))
         {
             return Err("Hay un enemigo en esa posición".into());
         }
-        self.defenses.place(kind, position, self.player)
+        Ok(())
     }
 }

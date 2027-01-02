@@ -43,16 +43,28 @@ enum Goal {
 }
 
 impl Enemy {
-    fn reachable(&self, point: [f32; 2], distance: f32, stop: f32) -> bool {
+    fn reachable(
+        &self,
+        env: &environment::Environment,
+        point: [f32; 2],
+        distance: f32,
+        stop: f32,
+    ) -> bool {
         if distance <= stop {
-            return world::clear(self.position, point);
+            return env.clear(self.position, point);
         }
         let direction = displacement(self.position, point).map(|axis| axis / distance);
         let travel = distance - stop;
-        world::ray_distance(self.position, direction, travel, self.radius()) >= travel
+        env.ray_distance(self.position, direction, travel, self.radius()) >= travel
     }
 
-    fn choose_goal(&mut self, distance: f32, defenses: &Defenses, noise: &Noise) -> Goal {
+    fn choose_goal(
+        &mut self,
+        env: &environment::Environment,
+        distance: f32,
+        defenses: &Defenses,
+        noise: &Noise,
+    ) -> Goal {
         self.investigation_delay = self.investigation_delay.saturating_sub(1);
         if self.boss || distance <= 96. || self.warning.is_some() || self.id == "spitter" {
             return Goal::Player;
@@ -74,14 +86,16 @@ impl Enemy {
             }
             let score =
                 (1. - range / sound.radius) * sound.ticks as f32 / (2 * TICKS_PER_SECOND) as f32;
-            if score > threat && self.reachable(sound.position, range, 12.) {
+            if score > threat && self.reachable(env, sound.position, range, 12.) {
                 threat = score;
                 goal = Goal::Investigate(sound.position);
             }
         }
         let reach = if siege { 260. } else { 135. };
         for structure in &defenses.structures {
-            if structure.health == 0 || structure.id == "electric_trap" {
+            if structure.health == 0
+                || matches!(structure.id.as_str(), "electric_trap" | "mechanical_trap")
+            {
                 continue;
             }
             let range = length(displacement(self.position, structure.position));
@@ -97,7 +111,7 @@ impl Enemy {
                     0.15
                 };
             let stop = self.radius() + structure.radius();
-            if score > threat && self.reachable(structure.position, range, stop) {
+            if score > threat && self.reachable(env, structure.position, range, stop) {
                 threat = score;
                 goal = Goal::Structure(structure.position, stop);
             }
@@ -106,7 +120,7 @@ impl Enemy {
     }
 }
 
-fn rally(enemies: &mut [Enemy]) {
+fn rally(env: &environment::Environment, enemies: &mut [Enemy]) {
     for enemy in enemies.iter_mut() {
         enemy.supported = false;
     }
@@ -121,7 +135,7 @@ fn rally(enemies: &mut [Enemy]) {
                 && ally.id != "armored"
                 && !ally.boss
                 && length(displacement(origin, ally.position)) <= 110.
-                && world::clear(origin, ally.position)
+                && env.clear(origin, ally.position)
             {
                 ally.supported = true;
             }
@@ -131,8 +145,7 @@ fn rally(enemies: &mut [Enemy]) {
 
 impl Arena {
     pub(super) fn move_enemies(&mut self) {
-        self.navigation.refresh(self.player);
-        rally(&mut self.enemies);
+        rally(&self.environment, &mut self.enemies);
         let mut pending = None;
         for enemy in &mut self.enemies {
             enemy.investigating = false;
@@ -142,12 +155,13 @@ impl Arena {
             }
             let delta = displacement(enemy.position, self.player);
             let distance = length(delta);
-            let speed = enemy.speed_at(self.tick_number)
+            let speed = self.environment.speed(enemy.position)
+                * enemy.speed_at(self.tick_number)
                 * enemy.statuses.speed()
                 * if enemy.supported { 1.15 } else { 1. }
                 * if self.loot.active("freeze") { 0.25 } else { 1. }
                 / TICKS_PER_SECOND as f32;
-            let goal = enemy.choose_goal(distance, &self.defenses, &self.noise);
+            let goal = enemy.choose_goal(&self.environment, distance, &self.defenses, &self.noise);
             enemy.targeting_structure = matches!(goal, Goal::Structure(..));
             enemy.investigating = matches!(goal, Goal::Investigate(..));
             let (waypoint, contact) = match goal {
@@ -167,13 +181,14 @@ impl Arena {
                 }
                 continue;
             }
-            let special = enemy.special(self.player, distance, &mut self.defenses);
+            let special =
+                enemy.special(self.player, distance, &self.environment, &mut self.defenses);
             if special == Some(0) {
                 continue;
             }
             if special.is_none()
                 && matches!(enemy.id.as_str(), "spitter" | "abomination")
-                && world::clear(enemy.position, self.player)
+                && self.environment.clear(enemy.position, self.player)
             {
                 enemy.spit_delay = enemy.spit_delay.saturating_sub(1);
                 if enemy.spit_delay == 0 && distance < 330.0 {
@@ -193,7 +208,7 @@ impl Arena {
             if special.is_none() && distance > contact + 0.01 {
                 let step = speed.min(distance - contact);
                 let waypoint = enemy
-                    .flank_target(self.player, distance)
+                    .flank_target(&self.environment, self.player, distance)
                     .unwrap_or_else(|| {
                         self.navigation
                             .waypoint(enemy.position, self.player, enemy.radius())
@@ -214,20 +229,22 @@ impl Arena {
                     "explosive" => Some(Effect::Burn),
                     _ => None,
                 };
-                pending = Some((special.unwrap_or(enemy.damage), effect));
+                pending = Some((enemy.position, special.unwrap_or(enemy.damage), effect));
             }
         }
         self.noise.decay();
-        if let Some((amount, effect)) = pending
+        if let Some((position, amount, effect)) = pending
             && self.receive(amount, Source::Claw, false)
-            && let Some(effect) = effect
         {
-            self.statuses.apply(
-                effect,
-                Source::Claw,
-                self.abilities.debuff_duration(3 * TICKS_PER_SECOND),
-            );
+            self.last_damage_position = Some(position);
+            if let Some(effect) = effect {
+                self.statuses.apply(
+                    effect,
+                    Source::Claw,
+                    self.abilities.debuff_duration(3 * TICKS_PER_SECOND),
+                );
+            }
         }
-        separate_horde(&mut self.enemies, self.player);
+        separate_horde(&self.environment, &mut self.enemies, self.player);
     }
 }

@@ -8,8 +8,11 @@ use crate::{
     presentation::*,
 };
 use bevy::prelude::*;
+mod build;
 mod gameplay;
 mod pages;
+mod scenery;
+mod soundscape;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Page {
@@ -17,6 +20,7 @@ enum Page {
     Error,
     Name,
     Home,
+    Guide(usize, bool),
     Index,
     Category(usize, usize),
     Settings,
@@ -51,9 +55,10 @@ enum Action {
     Interact(StationAction),
     Panel(Tool),
     Use(GearItem),
-    Construct(usize),
-    Repair,
+    Build(build::Command),
+    OpenDoor,
     Switch,
+    Dodge,
     Retry,
     Skill(bool),
     Unlock(usize, usize),
@@ -170,19 +175,15 @@ impl Menu {
             Action::Navigate(page) => {
                 self.page = page;
             }
+            Action::Dodge => self.gamepad.dodge = true,
             Action::Switch => self
                 .arena
                 .as_mut()
                 .unwrap()
                 .switch_weapon(self.catalog.as_ref().unwrap()),
-            Action::Repair => {
-                self.message = self
-                    .arena
-                    .as_mut()
-                    .unwrap()
-                    .repair_generator()
-                    .map(|_| "Generador reparado".into())
-                    .unwrap_or_else(|e| e)
+            Action::Build(command) => self.apply_build(command),
+            Action::OpenDoor => {
+                self.arena.as_mut().unwrap().open_door();
             }
             Action::Choose(index) => {
                 self.arena
@@ -193,7 +194,7 @@ impl Menu {
                 self.message = "Mutación adquirida".into();
             }
             Action::Panel(tool) => {
-                if matches!(self.tool, Tool::Throw) {
+                if matches!(self.tool, Tool::Throw | Tool::Build(_)) {
                     self.wait_for_aim_release = true;
                 }
                 self.tool = tool;
@@ -208,18 +209,6 @@ impl Menu {
                     self.tool = Tool::Gear;
                 }
                 self.message = result.unwrap_or_else(|reason| reason);
-            }
-            Action::Construct(index) => {
-                let arena = self.arena.as_mut().unwrap();
-                let model = &self.catalog.as_ref().unwrap().constructions[index];
-                let point = gameplay::build_target(arena);
-                self.message = match arena.build(model, point) {
-                    Ok(()) => {
-                        self.tool = Tool::Field;
-                        format!("{} instalada", model.name)
-                    }
-                    Err(e) => e,
-                };
             }
             Action::Interact(action) => {
                 let arena = self.arena.as_mut().unwrap();
@@ -248,10 +237,14 @@ impl Menu {
             }
             Action::Skill(ultimate) => {
                 if let Some(arena) = &mut self.arena {
+                    let before = (arena.abilities.charge(), arena.abilities.cooldown_ms());
                     if ultimate {
                         arena.ultimate();
                     } else {
                         arena.active();
+                    }
+                    if before != (arena.abilities.charge(), arena.abilities.cooldown_ms()) {
+                        self.sound.play(Cue::Skill, volume);
                     }
                 }
             }

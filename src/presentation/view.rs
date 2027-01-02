@@ -11,6 +11,10 @@ pub struct View {
 }
 
 impl View {
+    pub fn offset(mut self, v: Vec2) -> Self {
+        self.center += v;
+        self
+    }
     pub fn follow(player: [f32; 2]) -> Self {
         let edge = Vec2::from(BOUNDS) - Vec2::from(SECTOR_SIZE) / 2.;
         Self {

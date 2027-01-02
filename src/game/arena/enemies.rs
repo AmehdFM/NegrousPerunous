@@ -34,6 +34,7 @@ pub struct Warning {
 
 #[derive(Debug, Clone)]
 pub struct Enemy {
+    pub spawn_tick: u32,
     pub position: [f32; 2],
     pub boss: bool,
     pub health: u32,
@@ -49,7 +50,7 @@ pub struct Enemy {
     pub(super) investigation_delay: u32,
     pub(crate) damage: u32,
     speed: f32,
-    pub(super) maximum_health: u32,
+    pub(crate) maximum_health: u32,
     pub(super) spit_delay: u32,
     cooldown: u32,
     flank: f32,
@@ -58,6 +59,7 @@ pub struct Enemy {
 impl Enemy {
     pub(super) fn spawn(template: Spawn, position: [f32; 2], wave: u32, side: usize) -> Self {
         let mut enemy = Self {
+            spawn_tick: 0,
             position,
             boss: template.boss,
             health: template.health,
@@ -131,7 +133,12 @@ impl Enemy {
             }
     }
 
-    pub(super) fn flank_target(&self, player: [f32; 2], distance: f32) -> Option<[f32; 2]> {
+    pub(super) fn flank_target(
+        &self,
+        env: &environment::Environment,
+        player: [f32; 2],
+        distance: f32,
+    ) -> Option<[f32; 2]> {
         if !(90.0..260.0).contains(&distance) || !matches!(self.id.as_str(), "stalker" | "runner") {
             return None;
         }
@@ -141,8 +148,8 @@ impl Enemy {
         (target[0].abs() < HALF_WIDTH - self.radius()
             && target[1].abs() < HALF_HEIGHT - self.radius()
             && world::fits(target, self.radius())
-            && world::clear(self.position, target)
-            && world::clear(target, player))
+            && env.clear(self.position, target)
+            && env.clear(target, player))
         .then_some(target)
     }
 
@@ -150,6 +157,7 @@ impl Enemy {
         &mut self,
         player: [f32; 2],
         distance: f32,
+        env: &environment::Environment,
         defenses: &mut super::super::construction::Defenses,
     ) -> Option<u32> {
         if let Some(mut warning) = self.warning.take() {
@@ -191,7 +199,7 @@ impl Enemy {
             }
             return Some(
                 if length(displacement(player, warning.center)) <= warning.radius
-                    && world::clear(player, warning.center)
+                    && env.clear(player, warning.center)
                 {
                     self.damage
                 } else {
@@ -212,7 +220,7 @@ impl Enemy {
             "abomination" => (165., 42. + 10. * self.phase() as f32, 30),
             _ => return None,
         };
-        if distance > range || !world::clear(self.position, player) {
+        if distance > range || !env.clear(self.position, player) {
             return None;
         }
         self.warning = Some(Warning {

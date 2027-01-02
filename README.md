@@ -1,6 +1,6 @@
 # NegrousPerunous
 
-Juego de supervivencia cenital en Rust y Bevy. El prototipo 0.0.9 ofrece un perfil local, un catálogo navegable y supervivencia individual con oleadas infinitas.
+Juego de supervivencia cenital en Rust y Bevy. El prototipo 0.0.11 ofrece un perfil local, un catálogo navegable y supervivencia individual con oleadas infinitas.
 
 En la selección de personaje, pulsa Dificultad y Modificador para cambiar las reglas antes de entrar. Cada oleada par trae un evento de hasta 15 segundos. La cuenta atrás entre oleadas permite seguir jugando.
 
@@ -18,7 +18,11 @@ Busca el haz dorado de la ruleta. Acércate y toca el botón contextual para gas
 
 La máquina III repone la reserva por $250. Los cartuchos verdes que dejan los enemigos aportan un cargador a la reserva. Las cruces doradas activan potenciadores. A vende armadura por $500, P ofrece mejoras personales durante la partida y + mejora el arma equipada hasta tres veces.
 
-Pulsa Construir, usa las flechas y apunta hacia un espacio libre. El marco indica la posición que ocupará la defensa. Confirma pulsando su nombre. El mismo menú permite reparar el generador.
+Pulsa Construir, usa las flechas y apunta hacia un espacio libre. El marco indica la posición que ocupará la defensa. Confirma pulsando su nombre. El verde indica una posición válida. Usa Girar para orientar la defensa. Al acercarte, puedes reparar, mejorar hasta nivel 3 o desmontar para recuperar la mitad de la inversión. El generador central es fijo. Cada sector necesita su propio generador para alimentar sus dispositivos eléctricos. Recarga hasta un minuto de combustible por 6 de chatarra.
+
+Estira el control izquierdo para correr y pulsa Esquivar para salir de un cerco. En Linux usa Mayús izquierda y C. La barra sobre Esquivar indica la energía disponible. Suelta el control para recuperarla. La Guía de campo está disponible desde el menú y la pausa.
+
+Busca barriles rojos al oeste del centro. Pueden detonar en cadena y dañarte. Las rejillas de vapor y los pinchos avisan en ámbar antes de activarse. El aceite ralentiza a ambos bandos. Al norte puedes abrir un atajo por $350 y un depósito por $700. Hay una reserva oculta al sur.
 
 Usa Esc o Pausa para detener el combate individual. Al morir se registran resultados. Salir descarta la sesión. El progreso de personaje permite gastar puntos en especializaciones.
 
@@ -70,7 +74,7 @@ A partir de la cuarta oleada pueden aparecer enemigos de élite. Los veloces se 
 
 Los controles dinámicos toman como centro el primer contacto en cada zona inferior lateral. Arrastra el pulgar izquierdo para moverte y el derecho para apuntar y disparar. En Ajustes puedes elegir controles fijos, posición, tamaño y sensibilidad. Pulsa Guardar para conservar los cambios.
 
-Ajustes también permite mostrar los FPS, ocultar el daño flotante, cambiar el volumen de los efectos y reducir partículas, destellos y oscilaciones. La calidad regula el número de partículas y marcas en el suelo. La mezcla admite ocho sonidos simultáneos. El control musical y el selector de FPS aún no modifican la reproducción ni la frecuencia real.
+Ajustes también permite mostrar los FPS, ocultar el daño flotante, cambiar el volumen de los efectos y reducir partículas, destellos y oscilaciones. La calidad regula el número de partículas y marcas en el suelo. La mezcla admite ocho sonidos simultáneos. La música procedural cambia con la presión de la horda. Música y efectos tienen controles de volumen separados. El selector de FPS todavía no impone un límite real.
 
 ## Comprobar cambios
 

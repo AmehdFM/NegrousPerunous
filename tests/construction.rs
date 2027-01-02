@@ -68,3 +68,35 @@ fn construction_checks_footprints_and_power_before_spending_or_firing() {
     defenses.repair_all();
     assert!(defenses.structures.iter().all(|s| s.health == s.max_health));
 }
+
+#[test]
+fn servicing_is_local_and_transactional_and_power_stops_at_sector_edges() {
+    use negrous_perunous::game::construction::Service;
+    let catalog = GameCatalog::load().unwrap();
+    let mut arena = Arena::new(&catalog, 0);
+    let position = [44., 0.];
+    let screen = &catalog.constructions[0];
+    arena.defenses.rotate_plan();
+    arena.check_build(screen, position).unwrap();
+    assert_eq!(arena.defenses.scrap, 60);
+    arena.build(screen, position).unwrap();
+    assert_eq!(arena.defenses.structures[1].direction(), [0., -1.]);
+    arena.service(position, Service::Upgrade).unwrap();
+    assert_eq!(arena.defenses.structures[1].level, 2);
+    arena.service(position, Service::Dismantle).unwrap();
+    let balance = 60 - (screen.scrap_cost + 12).div_ceil(2);
+    assert_eq!(arena.defenses.scrap, balance);
+    assert!(arena.service(position, Service::Dismantle).is_err());
+    assert_eq!(arena.defenses.scrap, balance);
+    assert!(!arena.defenses.powered_at([840., 0.]));
+    arena.defenses.structures[0].fuel = 1;
+    for _ in 0..negrous_perunous::game::session::TICKS_PER_SECOND {
+        arena.defenses.tick(&mut []);
+    }
+    assert!(!arena.defenses.powered());
+    assert!(arena.service([0., 90.], Service::Refuel).is_err());
+    arena.player = [0., 40.];
+    arena.service([0., 90.], Service::Refuel).unwrap();
+    assert!(arena.defenses.powered());
+    assert_eq!(arena.defenses.scrap, balance - 6);
+}

@@ -11,6 +11,15 @@ const BLOCK: usize = RATE / 100;
 pub enum Cue {
     Shot(WeaponSound),
     Hit,
+    Boss,
+    Skill,
+    Growl,
+    Ricochet,
+    Step,
+    Clang,
+    Slosh,
+    Vent,
+    Pulse(u16),
     Explosion,
     Reload,
     Purchase,
@@ -55,7 +64,12 @@ impl Cue {
 
 #[derive(Clone)]
 #[cfg_attr(feature = "client", derive(bevy::prelude::Resource))]
-pub struct Audio(SyncSender<(Cue, u8)>);
+pub struct Audio(SyncSender<Sound>);
+struct Sound {
+    cue: Cue,
+    volume: u8,
+    pan: f32,
+}
 
 impl Audio {
     pub fn start() -> Self {
@@ -66,14 +80,33 @@ impl Audio {
         Self(sender)
     }
 
+    pub fn spatial(&self, cue: Cue, volume: u8, listener: [f32; 2], source: [f32; 2]) {
+        let dx = source[0] - listener[0];
+        let distance = dx.hypot(source[1] - listener[1]);
+        let volume =
+            (f32::from(volume.min(100)) * (1. - distance / 610.).clamp(0., 1.).powi(2)) as u8;
+        if volume > 0 {
+            let _ = self.0.try_send(Sound {
+                cue,
+                volume,
+                pan: (dx / 230.).clamp(-0.92, 0.92),
+            });
+        }
+    }
     pub fn play(&self, cue: Cue, volume: u8) {
         if volume > 0 {
-            let _ = self.0.try_send((cue, volume.min(100)));
+            let _ = self.0.try_send(Sound {
+                cue,
+                volume: volume.min(100),
+                pan: 0.,
+            });
         }
     }
 }
 
 struct Voice {
+    priority: u8,
+    stereo: [f32; 2],
     position: usize,
     length: usize,
     phase: f32,
@@ -86,7 +119,7 @@ struct Voice {
 }
 
 impl Voice {
-    fn new((cue, volume): (Cue, u8)) -> Self {
+    fn new(Sound { cue, volume, pan }: Sound) -> Self {
         let (ms, start, end, noise) = match cue {
             Cue::Shot(sound) => match sound {
                 WeaponSound::Pistol => (145, 240., 38., 0.72),
@@ -101,6 +134,15 @@ impl Voice {
                 WeaponSound::Blunt => (126, 95., 42., 0.38),
                 WeaponSound::Saw => (168, 104., 258., 0.47),
             },
+            Cue::Boss => (980, 110., 32., 0.38),
+            Cue::Skill => (350, 320., 1390., 0.15),
+            Cue::Growl => (540, 101., 43., 0.58),
+            Cue::Ricochet => (92, 2160., 515., 0.47),
+            Cue::Step => (93, 115., 55., 0.74),
+            Cue::Clang => (145, 1170., 651., 0.52),
+            Cue::Slosh => (175, 365., 110., 0.93),
+            Cue::Vent => (2250, 53., 46., 0.85),
+            Cue::Pulse(hz) => (690, f32::from(hz), f32::from(hz) * 0.997, 0.012),
             Cue::Hit => (85, 125., 65., 0.46),
             Cue::Explosion => (420, 150., 28., 0.82),
             Cue::Reload => (100, 2650., 740., 0.55),
@@ -111,6 +153,14 @@ impl Voice {
             Cue::Click => (35, 1220., 890., 0.2),
         };
         Self {
+            priority: match cue {
+                Cue::Boss | Cue::Hit | Cue::Defeat | Cue::Victory | Cue::Wave => 4,
+                Cue::Skill | Cue::Explosion | Cue::Reload | Cue::Purchase => 3,
+                Cue::Shot(_) | Cue::Growl | Cue::Click => 2,
+                Cue::Vent | Cue::Pulse(_) => 0,
+                _ => 1,
+            },
+            stereo: [(1. - pan).sqrt(), (1. + pan).sqrt()],
             position: 0,
             length: ms * RATE / 1000,
             phase: 0.,
@@ -120,6 +170,9 @@ impl Voice {
             gain: f32::from(volume) * 150.,
             filter: 0.,
             response: match cue {
+                Cue::Vent => 0.012,
+                Cue::Growl | Cue::Boss | Cue::Step => 0.06,
+                Cue::Slosh => 0.29,
                 Cue::Shot(WeaponSound::Blade | WeaponSound::Blunt | WeaponSound::Launcher) => 0.12,
                 Cue::Shot(WeaponSound::Shotgun | WeaponSound::Heavy) => 0.34,
                 Cue::Shot(WeaponSound::Saw | WeaponSound::Magnum) => 0.55,
@@ -130,22 +183,24 @@ impl Voice {
     }
 
     fn add(&mut self, output: &mut [f32], seed: &mut u32) {
-        for sample in output.iter_mut().take(self.length - self.position) {
+        for frame in output.chunks_exact_mut(2).take(self.length - self.position) {
             let t = self.position as f32 / self.length as f32;
             let amplitude = (1. - t) * (1. - t) * (self.position as f32 / 32.).min(1.);
             self.phase += TAU * (self.start + (self.end - self.start) * t) / RATE as f32;
             *seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
             let grain = *seed as i32 as f32 / i32::MAX as f32;
             self.filter += (grain - self.filter) * self.response;
-            *sample += self.gain
+            let sample = self.gain
                 * amplitude
                 * (self.phase.sin() * (1. - self.noise) + self.filter * self.noise);
+            frame[0] += sample * self.stereo[0];
+            frame[1] += sample * self.stereo[1];
             self.position += 1;
         }
     }
 }
 
-fn mix(receiver: Receiver<(Cue, u8)>) {
+fn mix(receiver: Receiver<Sound>) {
     let mut voices = Vec::with_capacity(8);
     let mut seed = 1;
     while let Ok(event) = receiver.recv() {
@@ -154,10 +209,17 @@ fn mix(receiver: Receiver<(Cue, u8)>) {
         };
         voices.push(Voice::new(event));
         loop {
-            for cue in receiver.try_iter().take(8 - voices.len()) {
-                voices.push(Voice::new(cue));
+            for event in receiver.try_iter().take(12) {
+                let new_voice = Voice::new(event);
+                if voices.len() < 8 {
+                    voices.push(new_voice);
+                } else if let Some(quietest) = voices.iter_mut().min_by_key(|v| v.priority)
+                    && quietest.priority < new_voice.priority
+                {
+                    *quietest = new_voice;
+                }
             }
-            let mut samples = [0.; BLOCK];
+            let mut samples = [0.; BLOCK * 2];
             for voice in &mut voices {
                 voice.add(&mut samples, &mut seed)
             }
@@ -208,7 +270,7 @@ mod device {
                     return None;
                 }
                 AAudioStreamBuilder_setSampleRate(builder, super::RATE as i32);
-                AAudioStreamBuilder_setChannelCount(builder, 1);
+                AAudioStreamBuilder_setChannelCount(builder, 2);
                 AAudioStreamBuilder_setFormat(builder, 1);
                 let result = AAudioStreamBuilder_openStream(builder, &mut stream);
                 AAudioStreamBuilder_delete(builder);
@@ -222,12 +284,17 @@ mod device {
         pub fn write(&mut self, mut samples: &[i16]) -> bool {
             while !samples.is_empty() {
                 let sent = unsafe {
-                    AAudioStream_write(self.0, samples.as_ptr(), samples.len() as i32, 100_000_000)
+                    AAudioStream_write(
+                        self.0,
+                        samples.as_ptr(),
+                        (samples.len() / 2) as i32,
+                        100_000_000,
+                    )
                 };
                 if sent <= 0 {
                     return false;
                 }
-                samples = &samples[sent as usize..];
+                samples = &samples[2 * sent as usize..];
             }
             true
         }
@@ -278,7 +345,7 @@ mod device {
                     pcm,
                     S16_LE,
                     RW_INTERLEAVED,
-                    1,
+                    2,
                     super::RATE as u32,
                     1,
                     50_000,
@@ -288,14 +355,15 @@ mod device {
         }
         pub fn write(&mut self, mut samples: &[i16]) -> bool {
             while !samples.is_empty() {
-                let mut sent = unsafe { snd_pcm_writei(self.0, samples.as_ptr(), samples.len()) };
+                let mut sent =
+                    unsafe { snd_pcm_writei(self.0, samples.as_ptr(), samples.len() / 2) };
                 if sent < 0 && unsafe { snd_pcm_recover(self.0, sent as i32, 1) } == 0 {
-                    sent = unsafe { snd_pcm_writei(self.0, samples.as_ptr(), samples.len()) };
+                    sent = unsafe { snd_pcm_writei(self.0, samples.as_ptr(), samples.len() / 2) };
                 }
                 if sent <= 0 {
                     return false;
                 }
-                samples = &samples[sent as usize..];
+                samples = &samples[2 * sent as usize..];
             }
             true
         }

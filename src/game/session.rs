@@ -7,6 +7,8 @@ pub type PlayerId = u64;
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
 pub struct PlayerCommand {
     pub movement: [f32; 2],
+    #[serde(default)]
+    pub sprint: bool,
     pub aim: [f32; 2],
     pub fire: bool,
     pub reload: bool,

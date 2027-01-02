@@ -1,4 +1,6 @@
 mod damage;
+pub mod environment;
+pub mod movement;
 pub mod targeting;
 use super::status::{Effect, Source, Statuses};
 mod ballistics;
@@ -51,7 +53,7 @@ impl Acid {
         self.flight_ticks > 0
     }
 
-    fn tick(&mut self, player: [f32; 2]) -> u32 {
+    fn tick(&mut self, env: &environment::Environment, player: [f32; 2]) -> u32 {
         self.life_ticks = self.life_ticks.saturating_sub(1);
         if self.airborne() {
             let direction = displacement(self.position, self.landing);
@@ -67,7 +69,7 @@ impl Acid {
         }
         self.radius = 24.0;
         if length(displacement(self.position, player)) <= self.radius + PLAYER_RADIUS
-            && world::clear(self.position, player)
+            && env.clear(self.position, player)
         {
             if self.life_ticks == 3 * TICKS_PER_SECOND {
                 self.damage
@@ -83,6 +85,7 @@ impl Acid {
 #[derive(Debug, Clone)]
 pub struct Arena {
     pub player: [f32; 2],
+    pub stamina: movement::Stamina,
     pub explored: [bool; 9],
     pub loot: loot::Loot,
     pub stations: super::economy::Stations,
@@ -100,6 +103,8 @@ pub struct Arena {
     pub enemies: Vec<Enemy>,
     pub acid: Vec<Acid>,
     pub wave: u32,
+    pub environment: environment::Environment,
+    pub last_damage_position: Option<[f32; 2]>,
     pub noise: targeting::Noise,
     pub level: Level,
     pub modifier: Modifier,
@@ -128,10 +133,13 @@ pub struct Arena {
     pub last_damage: Option<Source>,
     pub(crate) capacity: u16,
     pub total_shots: u32,
+    pub critical_kills: u32,
+    pub recent_kills: std::collections::VecDeque<String>,
+    pub casualty_types: Vec<(String, f32)>,
     pub casualties: Vec<[f32; 2]>,
     scheduler: WaveScheduler,
     navigation: world::FlowField,
-    tick_number: u32,
+    pub tick_number: u32,
     pub(crate) fire_ticks: u32,
     invulnerability_ticks: u32,
     door: usize,
@@ -173,6 +181,7 @@ impl Arena {
         let gun = catalog.weapons.iter().find(|g| g.id == "glock_17").unwrap();
         Self {
             player: [0., 0.],
+            stamina: Default::default(),
             explored: [false, false, false, false, true, false, false, false, false],
             loot: Default::default(),
             stations: Default::default(),
@@ -194,6 +203,8 @@ impl Arena {
             modifier,
             special: Special::for_wave(1),
             event: Default::default(),
+            environment: Default::default(),
+            last_damage_position: None,
             noise: Default::default(),
             income_multiplier: difficulty.income_multiplier,
             kills: 0,
@@ -218,6 +229,9 @@ impl Arena {
             last_damage: None,
             capacity: gun.magazine,
             total_shots: 0,
+            recent_kills: Default::default(),
+            critical_kills: 0,
+            casualty_types: vec![],
             casualties: Vec::new(),
             navigation: Default::default(),
             scheduler: WaveScheduler::new(1, catalog, difficulty, 1)
@@ -262,6 +276,7 @@ impl Arena {
         };
         self.recover_aim();
         self.casualties.clear();
+        self.casualty_types.clear();
         self.tick_number = self.tick_number.wrapping_add(1);
         self.invulnerability_ticks = self.invulnerability_ticks.saturating_sub(1);
         self.flash_ticks = self.flash_ticks.saturating_sub(1);
@@ -271,19 +286,7 @@ impl Arena {
         if self.outcome.is_some() {
             return;
         }
-        let movement = length(input.movement);
-        if movement.is_finite() && movement > 0.0 {
-            move_along(
-                &mut self.player,
-                input.movement,
-                self.perks.speed(PLAYER_SPEED) * self.statuses.speed() * gun.mobility
-                    / TICKS_PER_SECOND as f32
-                    / movement.max(1.0),
-            );
-            limit_position(&mut self.player, PLAYER_RADIUS);
-        }
-        self.defenses.resolve_player(&mut self.player);
-        world::resolve(&mut self.player, PLAYER_RADIUS);
+        self.walk(input, gun.mobility);
         self.discover_sector();
         let direction = length(input.aim);
         if direction.is_finite() && direction > 0.001 {
@@ -306,7 +309,16 @@ impl Arena {
         if !self.statuses.disabled() {
             self.fire(&gun, input);
         }
-        self.defenses.tick(&mut self.enemies);
+        self.tick_environment();
+        self.resolve_health();
+        if self.outcome.is_some() {
+            return;
+        }
+        self.defenses
+            .tick_with_visibility(&mut self.enemies, |from, to| {
+                self.environment.clear(from, to)
+            });
+        self.tick_medical_station();
 
         self.remove_dead(catalog);
         self.move_enemies();
@@ -350,8 +362,9 @@ impl Arena {
                 })
                 .expect("every sector has multiple safe entrances");
             self.door = (index + 1) % world::DOOR_OFFSETS.len();
-            self.enemies
-                .push(Enemy::spawn(spawn, position, self.wave, self.door));
+            let mut enemy = Enemy::spawn(spawn, position, self.wave, self.door);
+            enemy.spawn_tick = self.tick_number;
+            self.enemies.push(enemy);
         }
     }
 
@@ -447,7 +460,9 @@ impl Arena {
                 );
                 return;
             }
-            let reach = world::ray_distance(self.player, direction, gun.range, 0.);
+            let reach = self
+                .environment
+                .ray_distance(self.player, direction, gun.range, 0.);
             let mut hits: Vec<_> = self
                 .enemies
                 .iter_mut()
@@ -459,7 +474,7 @@ impl Arena {
                         && forward > 0.
                         && forward <= reach
                         && offset <= e.radius() + 3.
-                        && world::clear(self.player, e.position))
+                        && self.environment.clear(self.player, e.position))
                     .then_some((forward, e))
                 })
                 .collect();
@@ -482,6 +497,10 @@ impl Arena {
                     ],
                     wall: distance == reach && reach < gun.range,
                 });
+            }
+            if hits.len() < count || self.abilities.running(SkillAction::PiercingShots) {
+                self.environment
+                    .strike(self.player, direction, reach, damage);
             }
             for (_, e) in hits.into_iter().take(count) {
                 let low = e.health <= e.maximum_health / 3;
@@ -517,6 +536,27 @@ impl Arena {
             }
             self.loot.roll(e.position, catalog.powerups.len());
             self.casualties.push(e.position);
+            self.casualty_types.push((e.id.clone(), e.radius()));
+            self.critical_kills = self
+                .critical_kills
+                .saturating_add(u32::from(e.critical_kill));
+            if self.recent_kills.len() >= 4 {
+                self.recent_kills.pop_front();
+            }
+            let name = catalog
+                .enemies
+                .iter()
+                .find(|x| x.id == e.id)
+                .map(|x| &x.name)
+                .or_else(|| {
+                    catalog
+                        .bosses
+                        .iter()
+                        .find(|x| x.id == e.id)
+                        .map(|x| &x.name)
+                })
+                .unwrap_or(&e.id);
+            self.recent_kills.push_back(name.clone());
             self.kills = self.kills.saturating_add(1);
             self.abilities.add_charge(if e.boss { 30 } else { 5 });
             self.defenses.scrap = self.defenses.scrap.saturating_add(
@@ -572,7 +612,7 @@ impl Arena {
         let damage = self
             .acid
             .iter_mut()
-            .map(|acid| acid.tick(self.player))
+            .map(|acid| acid.tick(&self.environment, self.player))
             .max()
             .unwrap_or(0);
         self.acid.retain(|acid| acid.life_ticks > 0);
@@ -586,7 +626,7 @@ impl Arena {
     }
 }
 
-fn separate_horde(enemies: &mut [Enemy], player: [f32; 2]) {
+fn separate_horde(env: &environment::Environment, enemies: &mut [Enemy], player: [f32; 2]) {
     enemies.sort_unstable_by(|a, b| a.position[0].total_cmp(&b.position[0]));
     for index in 0..enemies.len() {
         let (left, right) = enemies.split_at_mut(index + 1);
@@ -621,5 +661,6 @@ fn separate_horde(enemies: &mut [Enemy], player: [f32; 2]) {
         }
         limit_position(&mut a.position, radius);
         world::resolve(&mut a.position, radius);
+        env.resolve(&mut a.position, radius);
     }
 }

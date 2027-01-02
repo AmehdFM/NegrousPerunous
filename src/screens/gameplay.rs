@@ -10,6 +10,7 @@ pub(super) struct GamepadHud {
     frames: u32,
     elapsed: f32,
     fps: u32,
+    pub(super) dodge: bool,
 }
 
 impl GamepadHud {
@@ -37,7 +38,9 @@ impl GamepadHud {
             }
             let thumb = pos + self.displacement[index] * self.radius;
             c.rect(thumb.x, thumb.y, 12., 12., MINT);
-            c.text(pos.x, pos.y + self.radius + 18., name, 15., MUTED);
+            if index == 0 {
+                c.text(pos.x, pos.y + self.radius + 18., name, 15., MUTED);
+            }
         }
         if settings.show_fps && self.fps > 0 {
             c.text(918., 18., format!("{} FPS", self.fps), 14., MINT);
@@ -82,6 +85,12 @@ impl Menu {
         if let Some(action) = quick_action {
             self.act(action);
         }
+        if keys.just_pressed(KeyCode::KeyQ) {
+            self.act(Action::Skill(false));
+        }
+        if keys.just_pressed(KeyCode::KeyE) {
+            self.act(Action::Skill(true));
+        }
         let arena = self.arena.as_mut().unwrap();
         let view = View::follow(arena.player);
         if (matches!(self.tool, Tool::Perks(_))
@@ -100,22 +109,24 @@ impl Menu {
             arena.switch_weapon(catalog);
         }
         let axis = |a, b| (keys.pressed(a) as i8 - keys.pressed(b) as i8) as f32;
+        let mut sprint = keys.pressed(KeyCode::ShiftLeft);
         let mut movement = Vec2::new(
             axis(KeyCode::KeyD, KeyCode::KeyA),
             axis(KeyCode::KeyS, KeyCode::KeyW),
         );
         let mut aim = Vec2::ZERO;
-        if keys.just_pressed(KeyCode::KeyQ) {
-            arena.active();
-        }
-        if keys.just_pressed(KeyCode::KeyE) {
-            arena.ultimate();
-        }
+
         let mut reload = keys.pressed(KeyCode::KeyR);
         let settings = &self.draft.settings;
         self.gamepad.reset(dt, settings);
         for (start, point, touch) in fingers {
-            if start.y < 95. || (start.x < 60. && (215.0..275.0).contains(&start.y)) {
+            if self
+                .buttons
+                .iter()
+                .any(|(bounds, _)| bounds.contains(start))
+                || start.y < 95.
+                || (start.x < 60. && (215.0..275.0).contains(&start.y))
+            {
                 continue;
             }
             if start.y > 460. && (210.0..750.0).contains(&start.x) {
@@ -137,6 +148,7 @@ impl Menu {
                 let stick = (raw / self.gamepad.radius).clamp_length_max(1.);
                 self.gamepad.displacement[side] = stick;
                 if side == 0 {
+                    sprint = raw.length() > self.gamepad.radius * 1.35;
                     movement = stick;
                 } else if raw.length() > 5. {
                     aim = raw;
@@ -150,7 +162,7 @@ impl Menu {
         {
             aim = target - view.screen(arena.player);
         }
-        let preview = matches!(self.tool, Tool::Throw);
+        let preview = matches!(self.tool, Tool::Throw | Tool::Build(_));
         if aim.length() <= 2. {
             self.wait_for_aim_release = false;
         }
@@ -160,7 +172,7 @@ impl Menu {
                 .enemies
                 .iter()
                 .filter(|e| view.visible(e.position, 0.))
-                .filter(|e| crate::game::world::clear(arena.player, e.position))
+                .filter(|e| arena.environment.clear(arena.player, e.position))
                 .map(|e| view.screen(e.position) - view.screen(arena.player))
                 .filter(|d| d.normalize_or_zero().dot(dir) > 0.95)
                 .min_by(|a, b| a.length_squared().total_cmp(&b.length_squared()))
@@ -170,11 +182,15 @@ impl Menu {
         }
         let invert = Vec2::new(1., -1.);
         let input = PlayerCommand {
+            sprint,
             movement: (movement.clamp_length_max(1.) * invert).to_array(),
             aim: (aim.normalize_or_zero() * invert).to_array(),
             fire: !preview && !self.wait_for_aim_release && aim.length() > 2.,
             reload,
         };
+        if std::mem::take(&mut self.gamepad.dodge) || keys.just_pressed(KeyCode::KeyC) {
+            arena.dodge(input.movement);
+        }
         self.elapsed += dt.min(0.2);
         let step = 1. / TICKS_PER_SECOND as f32;
         while self.elapsed >= step && arena.outcome.is_none() {
@@ -188,13 +204,17 @@ impl Menu {
             );
             arena.tick(catalog, input);
             let volume = self.draft.settings.effects_volume;
-            if arena.ordnance.blasts.iter().any(|blast| blast.age == 0) {
-                self.sound.play(Cue::Explosion, volume);
-            }
+            soundscape::update(
+                &self.sound,
+                arena,
+                &self.draft.settings,
+                before.4 != arena.player,
+            );
             let quality = self.draft.settings.graphics_quality;
             self.atmosphere.quality(quality);
             let reduced = self.draft.settings.reduced_effects || quality == 0;
-            self.atmosphere.step(reduced, before.4 != arena.player);
+            self.atmosphere
+                .step(reduced, before.4 != arena.player, arena);
             if arena.total_shots != before.0 {
                 self.sound.play(Cue::shot(&arena.last_weapon_id), volume);
                 if !reduced {
@@ -202,7 +222,7 @@ impl Menu {
                 }
             }
             if arena.health < before.1 || arena.armor < before.2 {
-                self.atmosphere.hurt();
+                self.atmosphere.hurt(arena);
                 self.sound.play(Cue::Hit, volume);
             }
             if arena.reload_ticks > 0 && before.3 == 0 {
@@ -217,7 +237,14 @@ impl Menu {
                 }
             }
             if before.5 > 0 && arena.remaining_break_ticks == 0 {
-                self.sound.play(Cue::Wave, volume);
+                self.sound.play(
+                    if arena.special == Special::Boss {
+                        Cue::Boss
+                    } else {
+                        Cue::Wave
+                    },
+                    volume,
+                );
             }
             self.elapsed -= step;
             self.dirty = true;
@@ -249,8 +276,9 @@ pub(super) fn render(
     fx: &atmosphere::Atmosphere,
 ) {
     let reduced = settings.reduced_effects || settings.graphics_quality == 0;
-    let view = View::follow(a.player);
+    let view = View::follow(a.player).offset(fx.camera(reduced));
     view.terrain(c, art);
+    scenery::draw(c, a, view, reduced);
     defenses::draw(c, &a.defenses, view);
     defenses::stations(c, a, fx.time, reduced, view);
     fx.draw(c, art, a, reduced, view);
@@ -259,20 +287,17 @@ pub(super) fn render(
             continue;
         }
         let q = view.screen(drop.position);
-        match &drop.kind {
-            crate::game::arena::loot::PickupKind::Ammo => {
-                c.rect(q.x, q.y, 20., 16., 0x133e29);
-                for dx in [-6., 0., 6.] {
-                    c.rect(q.x + dx, q.y, 4., 9., 0x91fb8b);
-                    c.rect(q.x + dx, q.y - 5., 2., 2., GOLD);
-                }
-            }
-            crate::game::arena::loot::PickupKind::Powerup(_) => {
-                c.rect(q.x, q.y, 16., 16., 0x4f235f);
-                c.rect(q.x, q.y, 11., 4., GOLD);
-                c.rect(q.x, q.y, 4., 11., GOLD);
-            }
-        }
+        let icon = match drop.kind {
+            crate::game::arena::loot::PickupKind::Ammo => "ammo",
+            crate::game::arena::loot::PickupKind::Powerup(_) => "powerup",
+        };
+        let lift = if reduced {
+            0.
+        } else {
+            (fx.time * 5. + drop.position[0]).sin() * 2.
+        };
+        c.rect(q.x, q.y + 9., 16., 4., 0x101417);
+        c.image(q.x, q.y + lift, 32., 32., art.items[icon].clone(), 0.12);
     }
     if !a.loot.notice.is_empty() {
         c.text(480., 124., &a.loot.notice, 20., GOLD);
@@ -309,24 +334,7 @@ pub(super) fn render(
         }
         let q = view.screen(e.position);
         let width = e.radius() * 3.6;
-        let stride = if reduced {
-            0.
-        } else {
-            (fx.time * 9. + q.x * 0.04).sin().abs() * 2.5
-        };
-        c.rect(q.x, q.y + width * 0.39, width * 0.57, 4., 0x10171a);
-        if let Some(image) = art.enemies.get(&e.id) {
-            c.image(
-                q.x,
-                q.y - stride,
-                if q.x < p.x { -width } else { width },
-                width,
-                image.clone(),
-                0.5,
-            );
-        } else {
-            c.rect(q.x, q.y, width, width, 0xbf5750);
-        }
+        combat::enemy(c, art, e, a, view, reduced);
         if let Some(warning) = &e.warning {
             let center = view.screen(warning.center);
             let color = if warning.ticks < 9 {
@@ -360,18 +368,7 @@ pub(super) fn render(
             );
         }
     }
-    c.image(
-        p.x,
-        p.y - if fx.walking && !reduced {
-            (fx.time * 14.).sin().abs() * 3.
-        } else {
-            0.
-        },
-        if a.aim[0] < 0. { -42. } else { 42. },
-        42.,
-        art.characters[character].clone(),
-        1.,
-    );
+    combat::survivor(c, art, a, character, fx, view, reduced);
     for hit in &a.impacts {
         if !view.visible(hit.position, 48.) {
             continue;
@@ -414,10 +411,11 @@ pub(super) fn render(
             c.rect(q.x, q.y, 8. - i as f32, 6. - i as f32, GOLD);
         }
     }
-    crate::presentation::ordnance::draw(c, a, view, reduced);
+    crate::presentation::ordnance::draw(c, a, view, reduced, art);
     crate::presentation::status::draw(c, a, view, reduced);
     view.overlay(c, a);
     crate::presentation::status::hud(c, a);
+    combat::threats(c, a, fx, view);
     wave_status(c, a);
     c.text(
         118.,
@@ -481,7 +479,7 @@ pub(super) fn render(
         473.,
         &label,
         17f32.min(390. / label.chars().count() as f32),
-        WHITE,
+        combat::rarity(&current.rarity_id),
     );
     c.text(
         480.,

@@ -45,6 +45,7 @@ impl Arena {
         let absorbed = self.armor.min(damage);
         self.armor -= absorbed;
         self.health = self.health.saturating_sub(damage - absorbed);
+        self.last_damage_position = None;
         self.last_damage = Some(source);
         if !periodic {
             self.invulnerability_ticks = TICKS_PER_SECOND / 2;

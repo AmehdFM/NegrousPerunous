@@ -1,7 +1,7 @@
 use super::*;
 use crate::game::arena::{Arena, ordnance::BLAST_TICKS};
 
-pub fn draw(c: &mut Canvas, a: &Arena, view: View, reduced: bool) {
+pub fn draw(c: &mut Canvas, a: &Arena, view: View, reduced: bool, art: &art::Art) {
     let old = c.depth;
     c.depth = 1.2;
     for round in &a.ordnance.rounds {
@@ -12,11 +12,19 @@ pub fn draw(c: &mut Canvas, a: &Arena, view: View, reduced: bool) {
         let p = ground - Vec2::Y * round.height;
         c.rect(ground.x, ground.y, 14., 5., 0x080e12);
         if round.frag {
-            c.rect(p.x, p.y, 13., 14., 0x111b17);
-            c.rect(p.x, p.y, 10., 10., 0x778948);
-            c.rect(p.x - 2., p.y - 2., 4., 5., 0xc5e87e);
-            c.rect(p.x + 2., p.y - 7., 8., 4., 0xe6c46b);
-            c.rect(p.x + 5., p.y - 4., 3., 6., 0xced5c5);
+            let spin = if reduced || round.height == 0. {
+                0.
+            } else {
+                a.tick_number as f32 * 0.38
+            };
+            c.overlay(
+                &art.items["frag"],
+                p,
+                Vec2::splat(28.),
+                spin,
+                Color::WHITE,
+                1.3,
+            );
         } else {
             c.rect(p.x, p.y, 14., 12., 0x291817);
             c.rect(p.x, p.y, 11., 8., 0xfc722d);

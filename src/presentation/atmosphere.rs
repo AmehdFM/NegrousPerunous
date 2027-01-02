@@ -20,13 +20,25 @@ struct Particle {
 pub struct Atmosphere {
     particles: Vec<Particle>,
     quality: u8,
-    stains: Vec<Vec2>,
+    stains: Vec<(Vec2, f32)>,
+    remains: Vec<([f32; 2], String, f32, f32)>,
+    scars: Vec<([f32; 2], f32)>,
+    incoming: Option<Vec2>,
+    pub(super) kick: f32,
+    shake: f32,
     pub time: f32,
     pub walking: bool,
+    previous: Vec2,
+    pub(super) direction: Vec2,
+    cooldown: u32,
+    charge: u8,
+    pub(super) skill_ticks: u8,
+    pub(super) cast_origin: Vec2,
+
     damage: u8,
 }
 impl Canvas<'_, '_, '_> {
-    fn overlay(
+    pub(super) fn overlay(
         &mut self,
         texture: &Handle<Image>,
         center: Vec2,
@@ -43,7 +55,8 @@ impl Canvas<'_, '_, '_> {
             Sprite {
                 image: texture.clone(),
                 color: tint,
-                custom_size: Some(size * self.scale),
+                custom_size: Some(size.abs() * self.scale),
+                flip_y: size.y < 0.,
                 ..default()
             },
             transform,
@@ -59,15 +72,59 @@ impl Atmosphere {
     fn budget(&self) -> usize {
         32 * usize::from(self.quality)
     }
-    pub fn step(&mut self, reduced: bool, walking: bool) {
+    pub fn incoming(&self) -> Option<Vec2> {
+        self.incoming.filter(|_| self.damage > 0)
+    }
+    pub fn camera(&self, reduced: bool) -> Vec2 {
+        if reduced {
+            return Vec2::ZERO;
+        }
+        Vec2::from_angle(self.time * 79.) * self.shake
+    }
+    pub fn step(&mut self, reduced: bool, walking: bool, a: &Arena) {
         self.time += 1. / 30.;
         self.walking = walking;
+        let player = Vec2::from(a.player);
+        self.direction = (player - self.previous).normalize_or_zero();
+        self.skill_ticks = self.skill_ticks.saturating_sub(1);
+        if a.abilities.cooldown_ms() > self.cooldown || a.abilities.charge() < self.charge {
+            self.skill_ticks = 15;
+            self.cast_origin = self.previous;
+        }
+        self.previous = player;
+        self.cooldown = a.abilities.cooldown_ms();
+        self.charge = a.abilities.charge();
         self.damage = self.damage.saturating_sub(1);
 
+        self.kick = (self.kick - 0.24).max(0.);
+        self.shake = (self.shake - 0.55).max(0.);
         if reduced {
+            self.remains.clear();
+            self.scars.clear();
             self.particles.clear();
             self.stains.clear();
             return;
+        }
+        self.stains.retain(|(_, t)| self.time - t < 24.);
+        self.remains.retain(|(_, _, _, t)| self.time - t < 5.);
+        self.scars.retain(|(_, t)| self.time - t < 14.);
+        for (&position, (kind, radius)) in a.casualties.iter().zip(&a.casualty_types) {
+            if self.remains.len() >= usize::from(self.quality) * 4 {
+                self.remains.remove(0);
+            }
+            self.remains
+                .push((position, kind.clone(), *radius, self.time));
+        }
+        for trace in a.traces.iter().filter(|t| t.wall) {
+            if self.scars.len() >= 24 {
+                self.scars.remove(0);
+            }
+            self.scars.push((trace.end, self.time));
+            self.burst(Vec2::from(trace.end), Material::Spark, 3);
+        }
+        for blast in a.ordnance.blasts.iter().filter(|b| b.age == 0) {
+            let distance = Vec2::from(a.player).distance(blast.position.into());
+            self.shake = self.shake.max((4. - distance / 100.).max(0.));
         }
         self.particles.retain_mut(|p| {
             p.life -= 1;
@@ -89,7 +146,12 @@ impl Atmosphere {
                 && p.center.y.abs() <= world::BOUNDS[1]
         });
     }
-    pub fn hurt(&mut self) {
+    pub fn hurt(&mut self, a: &Arena) {
+        self.incoming = a.last_damage_position.and_then(|from| {
+            let delta = Vec2::from(from) - Vec2::from(a.player);
+            Vec2::new(delta.x, -delta.y).try_normalize()
+        });
+        self.shake = self.shake.max(2.);
         self.damage = 7;
     }
     pub fn impact(&mut self, pos: [f32; 2]) {
@@ -100,7 +162,7 @@ impl Atmosphere {
         if self.stains.len() >= 16 * usize::from(self.quality) {
             self.stains.remove(0);
         }
-        self.stains.push(center);
+        self.stains.push((center, self.time));
         self.burst(center, Material::Blood, usize::from(self.quality) * 3);
     }
     fn burst(&mut self, center: Vec2, material: Material, count: usize) {
@@ -125,6 +187,7 @@ impl Atmosphere {
         }
     }
     pub fn shot(&mut self, a: &Arena) {
+        self.kick = 1.;
         if self.quality == 0 || melee(&a.last_weapon_id) {
             return;
         }
@@ -160,7 +223,7 @@ impl Atmosphere {
     pub fn draw(&self, c: &mut Canvas, art: &art::Art, a: &Arena, reduced: bool, view: View) {
         let p = view.screen(a.player);
         let pulse = if reduced { 0. } else { (self.time * 4.).sin() };
-        let powered = a.defenses.powered();
+        let powered = a.defenses.powered_at(a.player);
         if !powered {
             let transform = c.at(480., 270., -2.8);
             c.pool.sprite(
@@ -183,12 +246,21 @@ impl Atmosphere {
             );
         };
         for lamp in &a.defenses.structures {
-            if lamp.health == 0 || !powered || !view.visible(lamp.position, 109.) {
+            if lamp.health == 0
+                || !a.defenses.powered_at(lamp.position)
+                || !view.visible(lamp.position, 109.)
+            {
                 continue;
             }
             let q = view.screen(lamp.position);
             match lamp.id.as_str() {
-                "spotlight" => glow(c, q, 218., 0xffda83, 0.58),
+                "spotlight" => glow(
+                    c,
+                    q + Vec2::from(lamp.direction()) * Vec2::new(48., -48.),
+                    218.,
+                    0xffda83,
+                    0.58,
+                ),
                 "generator" => glow(c, q, 106., 0x18edcf, 0.36 + pulse * 0.05),
                 "electric_trap" => glow(c, q, 88., 0x32bcff, 0.48),
                 _ => (),
@@ -222,7 +294,30 @@ impl Atmosphere {
         if a.flash_ticks > 0 && !melee(&a.last_weapon_id) {
             glow(c, p + dir * 18., 122., 0xffaf38, 0.82);
         }
-        for pos in &self.stains {
+        for &(position, _) in &self.scars {
+            if view.visible(position, 4.) {
+                let p = view.screen(position);
+                c.rect(p.x, p.y, 5., 4., 0x080d14);
+                c.rect(p.x, p.y + 2., 3., 1., 0x9c8661);
+            }
+        }
+        for (position, id, radius, time) in &self.remains {
+            if view.visible(*position, 42.)
+                && let Some(frames) = art.enemies.get(id)
+            {
+                let elapsed = self.time - time;
+                let fall = (elapsed * 5.).min(1.);
+                c.overlay(
+                    &frames[0],
+                    view.screen(*position),
+                    Vec2::new(3.6 - 1.6 * fall, 3.6) * *radius,
+                    fall * 1.57,
+                    color(0xb27f77).with_alpha((5. - elapsed).min(0.8)),
+                    -2.2,
+                );
+            }
+        }
+        for (pos, _) in &self.stains {
             if !view.visible(pos.to_array(), 21.) {
                 continue;
             }
@@ -296,7 +391,7 @@ impl Atmosphere {
         }
     }
 }
-fn melee(id: &str) -> bool {
+pub(super) fn melee(id: &str) -> bool {
     matches!(id, "knife" | "bat" | "machete" | "axe" | "chainsaw")
 }
 fn light_reach(a: &Arena, max: f32) -> f32 {
@@ -307,7 +402,7 @@ fn light_reach(a: &Arena, max: f32) -> f32 {
         ];
         position[0].abs() <= world::BOUNDS[0]
             && position[1].abs() <= world::BOUNDS[1]
-            && world::clear(a.player, position)
+            && a.environment.clear(a.player, position)
     };
     if clear(max) {
         return max;

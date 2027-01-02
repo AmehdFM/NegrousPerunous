@@ -28,13 +28,15 @@ Coordinación controla contratos, dependencias, versiones, integración, pruebas
 
 ## 0.0.10 · Construcción y entorno
 
-- [ ] Mundo en game/world y data. Separar geometría y materiales por mapa. Definir puertas, rutas desbloqueables, peligros, destrucción y explosiones encadenadas.
-- [ ] Construcción en game/construction. Validación previa, rotación, mejoras, desmontaje, combustible y red por zonas. Verificar costes únicos y navegación tras cambios.
+- [x] Mundo en game/world y data. Separar geometría y materiales por mapa. Definir puertas, rutas desbloqueables, peligros, destrucción y explosiones encadenadas.
+- [x] Construcción en game/construction. Validación previa, rotación, mejoras, desmontaje, combustible y red por zonas. Verificar costes únicos y navegación tras cambios.
 
 ## 0.0.11 · Presentación, sonido e interfaz
 
-- [ ] Arte en presentation. Animar personajes, enemigos, armas y objetos. Limitar residuos y efectos. Añadir señales de amenaza, jefes, dirección y estado.
-- [ ] Sonido en integrations/audio.rs e interfaz en screens. Mezcla espacial, prioridades, ambiente, alertas, tutorial y resultados. Verificar legibilidad con efectos reducidos y sin audio.
+- [x] Arte en presentation. Animar personajes, enemigos, armas y objetos. Limitar residuos y efectos. Añadir señales de amenaza, jefes, dirección y estado.
+- [x] Sonido en integrations/audio.rs e interfaz en screens. Mezcla espacial, prioridades, ambiente, alertas, tutorial y resultados. Verificar legibilidad con efectos reducidos y sin audio.
+
+- [ ] Probar en Android físico la legibilidad, el audio y los controles multitáctiles.
 
 ## 0.0.12 · Inventario y progresión
 

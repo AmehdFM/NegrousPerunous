@@ -2,12 +2,12 @@ use super::*;
 use Action::*;
 use Page::*;
 
-struct Layout<'a, 'b, 'w, 's> {
-    canvas: &'a mut Canvas<'b, 'w, 's>,
-    buttons: &'a mut Vec<(Rect, Action)>,
+pub(super) struct Layout<'a, 'b, 'w, 's> {
+    pub(super) canvas: &'a mut Canvas<'b, 'w, 's>,
+    pub(super) buttons: &'a mut Vec<(Rect, Action)>,
 }
 impl Layout<'_, '_, '_, '_> {
-    fn button(&mut self, x: f32, y: f32, w: f32, label: &str, action: Action) {
+    pub(super) fn button(&mut self, x: f32, y: f32, w: f32, label: &str, action: Action) {
         let h = 54.;
         self.canvas.rect(x, y, w, h, PANEL);
         self.canvas.rect(
@@ -147,8 +147,7 @@ impl Menu {
                 {
                     ui.button(690., 127. + i as f32 * 67., 320., label, Go(page));
                 }
-                ui.canvas
-                    .text(690., 444., "LAN   ·   Próximamente", 16., MUTED);
+                ui.button(690., 456., 320., "GUÍA DE CAMPO", Navigate(Guide(0, false)));
             }
             Index => {
                 ui.canvas
@@ -329,11 +328,101 @@ impl Menu {
                 ui.back(Select);
                 ui.button(717., 484., 346., "COMENZAR", Start(i));
             }
+            Guide(index, paused) => {
+                let chapters = [
+                    (
+                        "01   /   SOBREVIVE",
+                        [
+                            (
+                                "MOVIMIENTO",
+                                "Izquierda para moverte, estira para correr. Derecha para disparar. ESQUIVAR usa energía.",
+                            ),
+                            (
+                                "EQUIPO",
+                                "Elige granada, apunta y pulsa LANZAR. Usa placas y botiquines desde EQUIPO.",
+                            ),
+                            (
+                                "HABILIDADES",
+                                "Q se recupera con el tiempo. Consigue bajas para cargar la definitiva E.",
+                            ),
+                        ],
+                    ),
+                    (
+                        "02   /   EXPLORA",
+                        [
+                            (
+                                "RULETA",
+                                "Busca la caja activa. Paga, espera el sorteo y recoge el arma antes del cierre.",
+                            ),
+                            (
+                                "RUTAS",
+                                "Acércate a una puerta para pagar el acceso. Rompe cajas para descubrir reservas.",
+                            ),
+                            (
+                                "PELIGROS",
+                                "Evita pinchos y vapor. Dispara a los barriles rojos desde lejos para encadenar explosiones.",
+                            ),
+                        ],
+                    ),
+                    (
+                        "03   /   FORTIFICA",
+                        [
+                            (
+                                "PLANOS",
+                                "Pulsa CONSTRUIR, elige con las flechas y apunta. Verde indica un sitio válido.",
+                            ),
+                            (
+                                "DEFENSAS",
+                                "Usa GIRAR antes de instalar. Apunta cerca de una defensa para mejorarla o desmontarla.",
+                            ),
+                            (
+                                "ENERGÍA",
+                                "Construye un generador por sector y repón combustible con chatarra.",
+                            ),
+                        ],
+                    ),
+                ];
+                let (title, rows) = chapters[index];
+                ui.canvas.banner("GUÍA DE CAMPO", title);
+                for (i, (label, body)) in rows.into_iter().enumerate() {
+                    let y = 163. + i as f32 * 102.;
+                    ui.canvas.rect(480., y + 14., 866., 86., PANEL);
+                    ui.canvas.rect(48., y + 14., 4., 86., MINT);
+                    ui.canvas.text(480., y, label, 18., GOLD);
+                    ui.canvas.text(480., y + 31., body, 15., WHITE);
+                }
+                ui.button(
+                    150.,
+                    484.,
+                    218.,
+                    "CERRAR",
+                    Navigate(if paused { Pause } else { Home }),
+                );
+                if index > 0 {
+                    ui.button(
+                        480.,
+                        484.,
+                        210.,
+                        "ANTERIOR",
+                        Navigate(Guide(index - 1, paused)),
+                    );
+                }
+                if index < 2 {
+                    ui.button(
+                        810.,
+                        484.,
+                        218.,
+                        "SIGUIENTE",
+                        Navigate(Guide(index + 1, paused)),
+                    );
+                }
+            }
             Pause => {
                 ui.canvas
                     .banner("PAUSA", "Si abandonas se perderá la partida actual");
                 ui.button(480., 215., 380., "CONTINUAR", Navigate(Playing));
-                ui.button(480., 320., 380., "ABANDONAR PARTIDA", Go(Home));
+                ui.button(480., 298., 380., "GUÍA DE CAMPO", Navigate(Guide(0, true)));
+                ui.button(480., 381., 380., "ABANDONAR PARTIDA", Go(Home));
             }
             Playing => {
                 super::gameplay::render(
@@ -345,6 +434,18 @@ impl Menu {
                     &self.atmosphere,
                 );
                 self.gamepad.draw(ui.canvas, &p.settings);
+                let energy = self.arena.as_ref().unwrap().stamina.remaining;
+                ui.button(853., 506., 174., "ESQUIVAR", Dodge);
+                if energy > 0 {
+                    let w = 174. * energy as f32 / 120.;
+                    ui.canvas.rect(
+                        766. + w / 2.,
+                        479.,
+                        w,
+                        4.,
+                        if energy >= 40 { MINT } else { GOLD },
+                    );
+                }
                 let kit = &self.arena.as_ref().unwrap().abilities;
                 ui.button(
                     280.,
@@ -363,10 +464,15 @@ impl Menu {
                 let arena = self.arena.as_ref().unwrap();
                 ui.field_controls(arena, self.catalog.as_ref().unwrap(), self.tool);
                 if self.message_seconds > 0. && !self.message.is_empty() {
-                    ui.canvas.rect(480., 151., 470., 25., PANEL);
+                    let y = if matches!(self.tool, Tool::Build(_)) {
+                        194.
+                    } else {
+                        151.
+                    };
+                    ui.canvas.rect(480., y, 470., 25., PANEL);
                     ui.canvas.text(
                         480.,
-                        151.,
+                        y,
                         &self.message,
                         16f32.min(695. / self.message.chars().count() as f32),
                         GOLD,
@@ -385,7 +491,7 @@ impl Menu {
                     );
                     ui.canvas.text(
                         480.,
-                        252.,
+                        155.,
                         format!(
                             "Oleada {}    /    {} bajas    /    +{} XP",
                             m.wave,
@@ -395,6 +501,45 @@ impl Menu {
                         25.,
                         GOLD,
                     );
+                }
+                if let Some(a) = &self.arena {
+                    let seconds = a.tick_number / crate::game::session::TICKS_PER_SECOND;
+                    for (i, (value, label)) in [
+                        (format!("{:02}:{:02}", seconds / 60, seconds % 60), "TIEMPO"),
+                        (a.total_shots.to_string(), "ATAQUES"),
+                        (a.critical_kills.to_string(), "BAJAS CRÍTICAS"),
+                        (
+                            format!("{}/9", a.explored.iter().filter(|x| **x).count()),
+                            "SECTORES",
+                        ),
+                    ]
+                    .into_iter()
+                    .enumerate()
+                    {
+                        let x = 171. + i as f32 * 206.;
+                        ui.canvas.rect(x, 247., 190., 92., PANEL);
+                        ui.canvas.text(x, 232., value, 24., WHITE);
+                        ui.canvas.text(x, 267., label, 15., MINT);
+                    }
+                    ui.canvas.text(480., 337., "ÚLTIMAS BAJAS", 16., MUTED);
+                    let recent = a
+                        .recent_kills
+                        .iter()
+                        .map(String::as_str)
+                        .collect::<Vec<_>>()
+                        .join("   /   ");
+                    ui.canvas.text(
+                        480.,
+                        375.,
+                        if recent.is_empty() {
+                            "Sin bajas"
+                        } else {
+                            &recent
+                        },
+                        17.,
+                        WHITE,
+                    );
+                    ui.button(790., 484., 250., "VOLVER A JUGAR", Go(Select));
                 }
                 ui.back(Home);
             }
@@ -434,7 +579,17 @@ impl Layout<'_, '_, '_, '_> {
                     self.button(745., Y, 154., "MUTACIÓN", Panel(Tool::Mutate));
                 }
                 let right = if pending { 660. } else { 828. };
-                self.contextual(a, data, 307., right);
+                if let Some(price) = a.environment.door_price(a.player) {
+                    self.button(
+                        (307. + right) * 0.5,
+                        Y,
+                        right - 307.,
+                        &format!("Abrir puerta   ·   ${price}"),
+                        OpenDoor,
+                    );
+                } else {
+                    self.contextual(a, data, 307., right);
+                }
             }
             Tool::Gear => {
                 self.button(66., Y, 110., "CERRAR", Panel(Tool::Field));
@@ -493,43 +648,7 @@ impl Layout<'_, '_, '_, '_> {
                     }
                 }
             }
-            Tool::Build(index) => {
-                let total = data.constructions.len() + 1;
-                self.button(66., Y, 110., "CERRAR", Panel(Tool::Field));
-                self.button(
-                    167.,
-                    Y,
-                    72.,
-                    "<",
-                    Panel(Tool::Build((index + total - 1) % total)),
-                );
-                self.button(790., Y, 72., ">", Panel(Tool::Build((index + 1) % total)));
-                if let Some(item) = data.constructions.get(index) {
-                    let label =
-                        format!("Construir {}   ·   {} chatarra", item.name, item.scrap_cost);
-                    self.button(478., Y, 530., &label, Construct(index));
-                    let pos = View::follow(a.player).screen(super::gameplay::build_target(a));
-                    if !View::follow(a.player).visible(super::gameplay::build_target(a), -15.) {
-                        return;
-                    }
-                    for dx in [-15., 15.] {
-                        for dy in [-15., 15.] {
-                            self.canvas.rect(pos.x + dx, pos.y + dy, 5., 5., GOLD);
-                        }
-                    }
-                } else {
-                    self.button(
-                        478.,
-                        Y,
-                        530.,
-                        &format!(
-                            "Reparar generador   ·   {} chatarra",
-                            a.generator_repair_cost()
-                        ),
-                        Repair,
-                    );
-                }
-            }
+            Tool::Build(index) => super::build::draw(self, a, data, index),
             Tool::Perks(index) => {
                 let total = data.upgrades.len();
                 self.button(66., Y, 110., "CERRAR", Panel(Tool::Field));
@@ -659,7 +778,7 @@ impl Layout<'_, '_, '_, '_> {
                 let here = NAMES[sector_index(a.player)];
                 let target = NAMES[sector_index(BOXES[stations.active])];
                 self.canvas.text(x, 52., here, 17., WHITE);
-                let hint = if a.defenses.powered() {
+                let hint = if a.defenses.powered_at(a.player) {
                     format!("Ruleta en {target}")
                 } else {
                     "Sin energía · Repara el generador".into()

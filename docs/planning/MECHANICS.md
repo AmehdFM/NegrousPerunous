@@ -2,7 +2,7 @@
 
 [Plan maestro](MASTER_PLAN.md) · [Estado de las entregas](PROGRESS.md) · [Diseño](../diseno.html)
 
-Esta lista parte de la versión 0.0.6 e incluye los avances hasta la 0.0.9. El coordinador las actualiza tras revisar la implementación y las pruebas. Una definición en el catálogo por sí sola no demuestra que una mecánica esté disponible en partida.
+Esta lista parte de la versión 0.0.6 e incluye los avances hasta la 0.0.11. El coordinador las actualiza tras revisar la implementación y las pruebas. Una definición en el catálogo por sí sola no demuestra que una mecánica esté disponible en partida.
 
 - **[x]** Implementada en el prototipo. Puede necesitar balance o validación física.
 - **[ ] Parcial** Hay una parte funcional o un contrato que falta integrar.
@@ -22,13 +22,13 @@ La primera partida en red de la **0.1.0** debe reutilizar los sistemas locales. 
 - [x] Cámara de seguimiento.
 - [x] Colisiones con el escenario y las estructuras.
 - [ ] Parcial · Velocidad según arma, personaje y efectos.
-- [ ] Ralentización y empuje con resolución de colisiones.
+- [x] Ralentización y empuje con resolución de colisiones.
 
 ### Ampliación · 0.0.8 y 0.0.11
 
-- [ ] Sprint con consumo y recuperación de resistencia.
-- [ ] Esquive o desplazamiento rápido de uso general.
-- [ ] Animaciones de movimiento según la dirección.
+- [x] Sprint con consumo y recuperación de resistencia.
+- [x] Esquive o desplazamiento rápido de uso general.
+- [x] Animaciones de movimiento según la dirección.
 
 ## 02 · Sistema de armas
 
@@ -49,7 +49,7 @@ La primera partida en red de la **0.1.0** debe reutilizar los sistemas locales. 
 
 - [ ] Recarga individual por cartucho e interrupción de la secuencia.
 - [ ] Accesorios y modificaciones físicas.
-- [ ] Arma equipada visible en manos del personaje.
+- [x] Arma equipada visible en manos del personaje.
 - [ ] Inspección de estadísticas del arma.
 
 ## 03 · Proyectiles y física
@@ -57,20 +57,20 @@ La primera partida en red de la **0.1.0** debe reutilizar los sistemas locales. 
 ### Base · 0.0.7 y 0.0.10
 
 - [x] Balas y perdigones con trazadoras visibles hasta el impacto.
-- [ ] Parcial · Colisiones de disparos con obstáculos.
+- [x] Colisiones de disparos con obstáculos.
 - [x] Proyectiles físicos con velocidad, trayectoria, alcance, tiempo de vida y detección de impactos a lo largo del recorrido.
 - [x] Explosiones con daño decreciente según la distancia.
 - [x] Empuje por explosiones.
 - [x] Bloqueo de explosiones por muros.
-- [ ] Extender la cobertura a estructuras destructibles.
-- [ ] Objetos destructibles del escenario con estado de destrucción compartible.
+- [x] Cobertura de cajas y barriles destructibles.
+- [x] Objetos destructibles del escenario con estado de destrucción compartible.
 
 ### Ampliación · 0.0.7, 0.0.10 y 0.0.11
 
 - [ ] Penetración según arma y material.
 - [ ] Rebotes y desvíos según el impacto.
-- [ ] Marcas de bala y chispas en metal.
-- [ ] Objetos explosivos que puedan provocar detonaciones en cadena.
+- [x] Marcas de bala y chispas en metal.
+- [x] Objetos explosivos que puedan provocar detonaciones en cadena.
 - [ ] Cohetes con estela y explosión por contacto.
 - [ ] Variantes eléctricas, incendiarias, congelantes y explosivas sobre el mismo sistema de proyectiles.
 
@@ -141,7 +141,7 @@ Mantener impacto instantáneo para las armas convencionales y simular el vuelo d
 - [x] Aura de perjuicio del Científico.
 - [ ] Auras de beneficio para aliados.
 - [ ] Sinergias entre personajes.
-- [ ] Animaciones específicas de habilidades.
+- [x] Animaciones específicas de habilidades.
 
 ## 07 · Enemigos e inteligencia artificial
 
@@ -163,7 +163,7 @@ Mantener impacto instantáneo para las armas convencionales y simular el vuelo d
 
 - [x] Atracción por ruido y disparos.
 - [x] Enemigos que apoyen a otros enemigos.
-- [ ] Animaciones de aparición, ataque y muerte.
+- [x] Animaciones de aparición, ataque y muerte.
 - [ ] Variaciones individuales de comportamiento.
 
 ## 08 · Oleadas y dificultad
@@ -210,7 +210,7 @@ Mantener impacto instantáneo para las armas convencionales y simular el vuelo d
 
 - [ ] Reciclaje de armas.
 - [ ] Venta de equipamiento.
-- [ ] Cofres de recursos.
+- [x] Cofres de recursos.
 - [ ] Botín con rarezas.
 
 ## 10 · Construcción y defensas
@@ -224,19 +224,19 @@ Mantener impacto instantáneo para las armas convencionales y simular el vuelo d
 - [x] Trampas eléctricas.
 - [x] Reflectores.
 - [x] Generador.
-- [ ] Parcial · Reparación de estructuras.
-- [ ] Mejoras individuales de estructuras.
-- [ ] Desmontaje y recuperación de materiales.
-- [ ] Rotación de estructuras.
-- [ ] Vista previa que distinga posiciones válidas e inválidas.
-- [ ] Red eléctrica por zonas.
+- [x] Reparación de estructuras.
+- [x] Mejoras individuales de estructuras.
+- [x] Desmontaje y recuperación de materiales.
+- [x] Rotación de estructuras.
+- [x] Vista previa que distinga posiciones válidas e inválidas.
+- [x] Red eléctrica por zonas.
 
 ### Ampliación · 0.0.10
 
-- [ ] Puertas reforzadas.
-- [ ] Estaciones médicas.
-- [ ] Trampas mecánicas.
-- [ ] Consumo y reposición de combustible.
+- [x] Puertas reforzadas.
+- [x] Estaciones médicas.
+- [x] Trampas mecánicas.
+- [x] Consumo y reposición de combustible.
 
 ## 11 · Mapas y entorno
 
@@ -247,20 +247,20 @@ Mantener impacto instantáneo para las armas convencionales y simular el vuelo d
 - [x] Minimapa.
 - [x] Indicador de ruleta.
 - [x] Renderizado de sectores visibles.
-- [ ] Parcial · Iluminación dinámica.
-- [ ] Puertas desbloqueables.
-- [ ] Zonas comprables.
-- [ ] Obstáculos destructibles con actualización de rutas y colisiones.
-- [ ] Superficies con propiedades físicas.
-- [ ] Mapas definidos mediante datos independientes.
+- [x] Iluminación dinámica.
+- [x] Puertas desbloqueables.
+- [x] Zonas comprables.
+- [x] Obstáculos destructibles con actualización de rutas y colisiones.
+- [x] Superficies con propiedades físicas.
+- [x] Geometría y objetos del complejo definidos en un archivo de mapa.
 
 ### Ampliación · 0.0.10
 
-- [ ] Barriles explosivos.
-- [ ] Trampas propias del escenario.
-- [ ] Zonas ambientales peligrosas.
-- [ ] Eventos ambientales.
-- [ ] Secretos y habitaciones ocultas.
+- [x] Barriles explosivos.
+- [x] Trampas propias del escenario.
+- [x] Zonas ambientales peligrosas.
+- [x] Eventos ambientales.
+- [x] Secretos y habitaciones ocultas.
 
 ## 12 · Arte y efectos visuales
 
@@ -271,21 +271,21 @@ Mantener impacto instantáneo para las armas convencionales y simular el vuelo d
 - [x] Casquillos y humo.
 - [x] Efectos de iluminación.
 - [x] Números de daño.
-- [ ] Parcial · Animaciones de recarga.
-- [ ] Sprites de proyectiles y arrojadizos con rotación y sombra cuando corresponda.
-- [ ] Efectos de estados alterados que permitan identificar sus consecuencias.
+- [x] Animaciones de recarga.
+- [x] Sprites de proyectiles y arrojadizos con rotación y sombra cuando corresponda.
+- [x] Efectos de estados alterados que permitan identificar sus consecuencias.
 
 ### Ampliación · 0.0.11
 
-- [ ] Animaciones completas de personajes.
-- [ ] Animaciones completas de enemigos.
-- [ ] Sprites individuales de armas.
-- [ ] Sprites de objetos y equipamiento.
-- [ ] Sangre persistente con límites de cantidad y duración.
-- [ ] Cadáveres temporales.
-- [ ] Efectos visuales de rareza.
-- [ ] Sacudida de cámara configurable.
-- [ ] Transiciones de muerte y aparición.
+- [x] Animaciones de personajes al caminar, atacar, recargar y usar habilidades.
+- [x] Animaciones de enemigos al aparecer, caminar, atacar y morir.
+- [x] Sprites individuales de armas.
+- [x] Sprites de objetos y equipamiento.
+- [x] Sangre persistente con límites de cantidad y duración.
+- [x] Cadáveres temporales.
+- [x] Efectos visuales de rareza.
+- [x] Sacudida de cámara desactivable con efectos reducidos.
+- [x] Transiciones de muerte y aparición.
 
 ## 13 · Sonido
 
@@ -293,19 +293,19 @@ Mantener impacto instantáneo para las armas convencionales y simular el vuelo d
 
 - [x] Sonidos diferenciados por familia de armas.
 - [x] Sonidos básicos de interfaz y combate.
-- [ ] Parcial · Sonidos de habilidades.
-- [ ] Audio espacial estéreo.
-- [ ] Sonidos de enemigos según distancia.
-- [ ] Sonidos de proyectiles y explosiones.
-- [ ] Alertas sonoras de jefe y oleada.
-- [ ] Prioridad y límite de sonidos simultáneos.
+- [x] Sonidos de habilidades.
+- [x] Audio espacial estéreo.
+- [x] Sonidos de enemigos según distancia.
+- [x] Sonidos de proyectiles y explosiones.
+- [x] Alertas sonoras de jefe y oleada.
+- [x] Prioridad y límite de sonidos simultáneos.
 
 ### Ampliación · 0.0.11
 
-- [ ] Sonidos de pasos.
-- [ ] Sonidos según superficie.
-- [ ] Ambiente sonoro de cada escenario.
-- [ ] Música original dinámica según la intensidad.
+- [x] Sonidos de pasos.
+- [x] Sonidos según superficie.
+- [x] Ambiente sonoro de cada escenario.
+- [x] Música original dinámica según la intensidad.
 
 ## 14 · Interfaz y experiencia de usuario
 
@@ -319,16 +319,16 @@ Mantener impacto instantáneo para las armas convencionales y simular el vuelo d
 - [ ] Parcial · Personalización de controles.
 - [ ] Inventario interactivo.
 - [ ] Comparación de armas.
-- [ ] Indicadores de dirección del daño recibido.
-- [ ] Indicadores de enemigos fuera de pantalla.
-- [ ] Indicadores de estados alterados.
-- [ ] Barra de vida de los jefes.
-- [ ] Pantalla de resultados detallada.
+- [x] Indicadores de dirección del daño recibido.
+- [x] Indicadores de enemigos fuera de pantalla.
+- [x] Indicadores de estados alterados.
+- [x] Barra de vida de los jefes.
+- [x] Pantalla de resultados detallada.
 
 ### Ampliación · 0.0.11 y 0.0.12
 
-- [ ] Registro de bajas.
-- [ ] Tutorial básico.
+- [x] Registro de las cuatro bajas más recientes en el resumen.
+- [x] Tutorial básico.
 - [ ] Notificaciones de desbloqueos.
 
 ## 15 · Progresión y contenido permanente

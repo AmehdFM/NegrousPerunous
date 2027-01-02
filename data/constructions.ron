@@ -1,6 +1,10 @@
 [
     (id:"barricade", name:"Barricada", description:"Bloquea pasos", scrap_cost:10, health:350, needs_power:false),
-    (id:"turret", name:"Torreta", description:"Dispara a los infectados", scrap_cost:45, health:180, needs_power:true),
+    (id:"turret", name:"Torreta", description:"Dispara a los infectados en el arco frontal", scrap_cost:45, health:180, needs_power:true),
     (id:"electric_trap", name:"Trampa eléctrica", description:"Descarga al cruzar", scrap_cost:25, health:120, needs_power:true),
-    (id:"spotlight", name:"Reflector", description:"Ilumina un sector", scrap_cost:15, health:90, needs_power:true),
+    (id:"spotlight", name:"Reflector", description:"Proyecta luz hacia el frente", scrap_cost:15, health:90, needs_power:true),
+    (id:"reinforced_gate", name:"Puerta reforzada", description:"Permite pasar al jugador y bloquea zombis", scrap_cost:24, health:620, needs_power:false),
+    (id:"mechanical_trap", name:"Trampa mecánica", description:"Las cuchillas dañan sin electricidad", scrap_cost:18, health:160, needs_power:false),
+    (id:"medical_post", name:"Estación médica", description:"Cura a corta distancia cada segundo", scrap_cost:36, health:190, needs_power:true),
+    (id:"generator_kit", name:"Generador", description:"Un generador por sector, 180 s de combustible", scrap_cost:40, health:500, needs_power:false),
 ]

@@ -13,14 +13,19 @@ pub struct Summon {
 }
 
 impl Summon {
-    fn shoot(&mut self, enemies: &mut [Enemy], impacts: &mut Vec<Impact>) {
+    fn shoot(
+        &mut self,
+        env: &environment::Environment,
+        enemies: &mut [Enemy],
+        impacts: &mut Vec<Impact>,
+    ) {
         let distance = |enemy: &Enemy| length(displacement(self.position, enemy.position));
         if let Some(enemy) = enemies
             .iter_mut()
             .filter(|enemy| {
                 enemy.health > 0
                     && distance(enemy) <= 300.
-                    && world::clear(self.position, enemy.position)
+                    && env.clear(self.position, enemy.position)
             })
             .min_by(|a, b| distance(a).total_cmp(&distance(b)))
         {
@@ -53,6 +58,7 @@ impl Arena {
                     limit_position(&mut self.player, PLAYER_RADIUS);
                     self.defenses.resolve_player(&mut self.player);
                     world::resolve(&mut self.player, PLAYER_RADIUS);
+                    self.environment.resolve(&mut self.player, PLAYER_RADIUS);
                 }
                 self.invulnerability_ticks = self.invulnerability_ticks.max(TICKS_PER_SECOND / 2);
                 self.area_damage(
@@ -64,7 +70,7 @@ impl Arena {
             }
             SkillAction::ChemicalGrenade => {
                 let mut center = self.player;
-                let distance = world::ray_distance(center, self.aim, 130., 1.);
+                let distance = self.environment.ray_distance(center, self.aim, 130., 1.);
                 move_along(&mut center, self.aim, distance);
                 self.area_damage(center, 125., 240, &[(Effect::Poison, 4 * TICKS_PER_SECOND)]);
             }
@@ -93,7 +99,7 @@ impl Arena {
         for enemy in &mut self.enemies {
             if enemy.health > 0
                 && length(displacement(origin, enemy.position)) <= radius
-                && world::clear(origin, enemy.position)
+                && self.environment.clear(origin, enemy.position)
             {
                 let dealt = enemy.inflict(damage, Source::Skill);
                 ballistics::record(&mut self.impacts, enemy.position, dealt, false);
@@ -123,7 +129,7 @@ impl Arena {
             }
             unit.target = None;
             if pulse {
-                unit.shoot(&mut self.enemies, &mut self.impacts);
+                unit.shoot(&self.environment, &mut self.enemies, &mut self.impacts);
             }
         }
         if pulse && self.abilities.running(SkillAction::InfectionCloud) {
